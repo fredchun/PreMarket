@@ -1,7 +1,7 @@
-# PreMarket
+# PreMarket R15
 
-Qt 6 C++ / QML Android ARM64 project, application ID `org.fred.premarket`.
+Qt 6.8 / C++17 / QML 原生 Android ARM64 美股盤前字卡。70 個標的、15 頁、8 分類。保留手動更新及 R14 來源與驗證邏輯。不需 Pydroid。獨立套件 org.fred.premarket。
 
-Build input: `PreMarket_R15_Qt6_Source.zip` (the complete original source package). Upload the ZIP to the repository root. The Android workflow extracts it, runs desktop parser tests, builds and signs the APK, and publishes a release.
+GitHub Actions 會直接從原始碼建置，產生美股圖示，先執行桌面測試，之後編譯、簽章與發布 APK。不需上傳 ZIP。未設定固定簽章 Secrets 時採臨時測試簽章，未來可能須移除舊版再安裝。
 
-For stable upgrades configure repository Actions secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Without these, builds use a temporary test key.
+首版待 CI 和 Android 實機驗證。
