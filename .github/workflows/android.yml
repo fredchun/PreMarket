@@ -83,4 +83,4 @@ jobs:
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "r15-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" dist/PreMarket.apk --target "$GITHUB_SHA" --title "PreMarket R15 Android" --notes 'Native Qt C++ and QML, ARM64. See build log for signature information.'
+        run: gh release create "r16-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" dist/PreMarket.apk --target "$GITHUB_SHA" --title "PreMarket R16 Android" --notes 'Native Qt C++ and QML, ARM64. See build log for signature information.'

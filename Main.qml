@@ -21,7 +21,8 @@ ApplicationWindow {
     property string day: p[2] === "close" && core.date ? core.date : dates.length ? dates[dates.length-1] : "待更新"
     property real base: Math.max(15, Math.min(29, width/24))
     property var stats: { let up=0,down=0,flat=0; for(let r of rows){let q=market.quotes[r[1]]; if(!q || q.error || (p[2]==="close" && core.date && q.date!==core.date))continue; if(q.pct>0)up++;else if(q.pct<0)down++;else flat++}return [up,down,flat] }
-    function go(n) { page=n; for(let i=0;i<market.groups.length;i++){let a=market.groups[i][1];for(let j=0;j<a.length;j++)if(a[j][1]===n){groupIndex=i;subIndex=j}} board.positionViewAtBeginning(); if(rotator.running)rotator.restart() }
+    function syncPage(n) { if(n<0 || n>=order.length)return; page=order[n]; for(let i=0;i<market.groups.length;i++){let a=market.groups[i][1];for(let j=0;j<a.length;j++)if(a[j][1]===page){groupIndex=i;subIndex=j}} if(rotator.running)rotator.restart() }
+    function go(n) { let i=order.indexOf(n); if(i>=0){pager.setCurrentIndex(i);syncPage(i)} }
     function step(d){go(order[(order.indexOf(page)+d+order.length)%order.length])}
     function source(s){if(!s)return "";if(s.indexOf("鉅亨")===0)return "鉅亨";if(s.indexOf("FRED")===0)return "FRED";if(s.indexOf("Cboe")===0)return "Cboe";if(s.indexOf("央行")===0)return "央行";if(s.indexOf("ECB")===0)return "ECB";return s==="TWSE"?"證交所":s}
     function detailText(){let a=[market.status,market.diagnostics,p[1]];for(let r of rows){let q=market.quotes[r[1]];a.push(r[0]+" "+r[1]+"｜"+r[2]+"\n"+(q && !q.error ? q.source+"｜"+q.date+" vs "+q.prev_date+"｜昨收 "+q.previous+"｜"+market.stamp(q):"無有效行情"))}for(let s in market.roundQuotes){let q=market.roundQuotes[s];if(q.error)a.push(s+"："+q.error)}return a.join("\n\n")}
@@ -37,7 +38,7 @@ ApplicationWindow {
     Timer {id:rotator;interval:[5000,8000,12000,20000][speed.currentIndex];repeat:true;running:win.rotating && market.loaded && !market.busy;onTriggered:win.step(1)}
     Shortcut {sequence:"Esc";onActivated:win.showNormal()}
     ColumnLayout {
-        anchors.fill: parent;anchors.margins:5; spacing:3
+        anchors.fill: parent;anchors.margins:5;anchors.topMargin: Qt.platform.os==="android" && win.visibility!==Window.FullScreen ? 30 : 5; spacing:3
         Flickable {
             id: primary;Layout.fillWidth:true;Layout.preferredHeight:39;contentWidth:Math.max(width,groupRow.implicitWidth);contentHeight:height;clip:true;boundsBehavior:Flickable.StopAtBounds
             Row {id:groupRow;spacing:3;Repeater{model:market.groups;delegate:NavButton{required property var modelData;required property int index;text:modelData[0];selected:index===win.groupIndex;width:Math.max(45,(primary.width-21)/8);onClicked:win.go(modelData[1][0][1])}}}
@@ -47,7 +48,7 @@ ApplicationWindow {
             Row {id:subRow;spacing:3;Repeater{model:market.groups[win.groupIndex][1];delegate:NavButton{required property var modelData;required property int index;text:modelData[0];selected:index===win.subIndex;onClicked:win.go(modelData[1])}}}
         }
         Rectangle {Layout.fillWidth:true;Layout.preferredHeight:34;color:"#213d6a";radius:4
-            Text {anchors.fill:parent;anchors.margins:5;verticalAlignment:Text.AlignVCenter;text:("0"+(win.order.indexOf(win.page)+1)).slice(-2)+"/15  "+win.p[0];color:"white";font.bold:true;font.pixelSize:Math.max(18,win.base);elide:Text.ElideRight}
+            Text {anchors.fill:parent;anchors.margins:5;verticalAlignment:Text.AlignVCenter;text:("0"+(win.order.indexOf(win.page)+1)).slice(-2)+"/15  "+win.p[0]+"   ‹ 滑動換頁 ›";color:"white";font.bold:true;font.pixelSize:Math.max(18,win.base);elide:Text.ElideRight}
         }
         Text {Layout.fillWidth:true;text:(win.p[2]==="close"?"收盤參考":"最新／參考")+"｜"+win.day+(win.dates.length>1||win.dates.some(d=>win.p[2]==="close"&&win.core.date&&d!==win.core.date)?"｜異日":"")+(win.p[2]==="close"&&win.page!==0&&win.page!==2?"｜USD":"");color:"#bdcce3";font.pixelSize:13;elide:Text.ElideRight}
         Rectangle {visible:win.page===0;Layout.fillWidth:true;Layout.preferredHeight:visible?30:0;color:"#15233b";radius:4
@@ -56,8 +57,21 @@ ApplicationWindow {
         Rectangle {Layout.fillWidth:true;Layout.preferredHeight:25;color:"#213c68"
             Row {anchors.fill:parent;Repeater{model:["名稱／代號",win.p[2]==="close"?"收盤參考價":"最新報價","漲跌幅／金額"];delegate:Text{required property var modelData;width:parent.width/3;height:parent.height;text:modelData;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;color:"#e0eaff";font.bold:true;font.pixelSize:13}}}
         }
-        ListView {
-            id:board;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;model:win.rows;boundsBehavior:Flickable.StopAtBounds;reuseItems:true
+        SwipeView {
+            id: pager
+            Layout.fillWidth:true; Layout.fillHeight:true; clip:true
+            orientation:Qt.Horizontal
+            interactive:true
+            onCurrentIndexChanged:win.syncPage(currentIndex)
+            Repeater {
+                model:win.order
+                delegate: Item {
+                    id: pagePane
+                    required property var modelData
+                    property int pageIndex:modelData
+                    property var pageData:market.pages[pageIndex] || ["","","close",[]]
+                    ListView {
+            id:board;anchors.fill:parent;clip:true;model:pagePane.pageData[3];boundsBehavior:Flickable.StopAtBounds;reuseItems:true;flickableDirection:Flickable.VerticalFlick
             ScrollBar.vertical:ScrollBar{policy:ScrollBar.AsNeeded;width:10}
             delegate: Rectangle {
                 id:rowItem;required property var modelData;required property int index
@@ -68,10 +82,10 @@ ApplicationWindow {
                 property bool valid:!!q.date && !q.error
                 property int digits:sym.endsWith("=X")?4:sym==="HG=F"?3:2
                 property color trend:valid?(q.pct>0?"#f5a4a9":q.pct<0?"#22dc83":"#f3f5fb"):"#a7b7d0"
-                property string shortDate:valid?(win.p[2]==="close"?q.date.slice(5)+(win.core.date&&q.date!==win.core.date?" 異日":"")+(q.snapshot?" 參考":""):(q.market_ts?market.stamp(q):q.date.slice(5)+(q.reference?" 參考":q.daily_close?" 收盤":" 日線"))):""
+                property string shortDate:valid?(pagePane.pageData[2]==="close"?q.date.slice(5)+(win.core.date&&q.date!==win.core.date?" 異日":"")+(q.snapshot?" 參考":""):(q.market_ts?market.stamp(q):q.date.slice(5)+(q.reference?" 參考":q.daily_close?" 收盤":" 日線"))):""
                 RowLayout {anchors.fill:parent;anchors.margins:5;spacing:6
                     Column {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:2
-                        Text {width:parent.width;text:win.width<650&&win.page===1?rowItem.modelData[0].split(" ")[0]:rowItem.modelData[0];color:"#f3f5fb";font.pixelSize:win.base;font.bold:true;fontSizeMode:Text.Fit;minimumPixelSize:12;elide:Text.ElideRight}
+                        Text {width:parent.width;text:win.width<650&&pagePane.pageIndex===1?rowItem.modelData[0].split(" ")[0]:rowItem.modelData[0];color:"#f3f5fb";font.pixelSize:win.base;font.bold:true;fontSizeMode:Text.Fit;minimumPixelSize:12;elide:Text.ElideRight}
                         Text {width:parent.width;text:rowItem.sym;color:"#a7b7d0";font.pixelSize:Math.max(12,win.base*.72);elide:Text.ElideRight}
                     }
                     Column {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:2
@@ -84,6 +98,9 @@ ApplicationWindow {
                     }
                 }
                 TapHandler {onTapped: {details.body=win.detailText();details.open()}}
+            }
+                    }
+                }
             }
         }
         Text {Layout.fillWidth:true;color:"#e7c983";font.pixelSize:13;elide:Text.ElideRight;text:win.p[2]==="close"?win.stats[0]+" 漲 / "+win.stats[1]+" 跌 / "+win.stats[2]+" 平｜有效 "+(win.stats[0]+win.stats[1]+win.stats[2])+"/"+win.rows.length:win.page===13?"USD/TWD ↑ 台幣弱｜參考匯率非即時":win.page===14?"各市場時間不同｜日期見各列":"最新／收盤參考｜日期見各列"}

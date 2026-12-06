@@ -41,7 +41,7 @@ private:
  QDateTime now() const {return fixedNow.isValid()?fixedNow:QDateTime::currentDateTimeUtc();}
  QDateTime fixedNow;
  void enqueue(QString url,Callback cb,bool us=false); void pump(); void advance(); void finish();
- void fred(QStringList syms,bool retry=false); void frank(); void twse(); void special(); void usStocks(); void cboeNext(); void anueFallback(); void commodityFallback();
+ void fred(QStringList syms,bool retry=false); void frank(); void twse(); void special(); void usStocks(); void cboeNext(); void anueFallback(); void commodityFallback(); void indexBackup();
  QStringList missing() const; void merge(QString s,QVariantMap q); void note(QString s,QString e);
  QVariantMap daily(QString s,Pairs p,QString source,bool ref=false) const;
  QVariantMap snapshot(QString s,double price,double prev,QDateTime ts,QString source) const;
