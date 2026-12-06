@@ -9,3 +9,5 @@ GitHub Actions 會直接從原始碼建置，產生美股圖示，先執行桌�
 R16：SwipeView 橫向換頁、ListView 垂直滑動、Android 狀態列留白，缺漏美股指數增加鉅亨與 StockQ 日線備援；原有成功來源不被覆寫。
 
 R17: missing-only StockAnalysis historical close, Nasdaq index history, TWSE official monthly close, US Treasury yield, exact copper futures, STI and CNH historical fallback. No insecure redirect relaxation or substitute ETF/onshore currency. Device verification pending.
+
+R18：15頁全部放大字體，調整列高、分類選單及按鈕；僅對缺少的SPX和STI加入Investing正確歷史指數網址。保留R17.1原有來源。實機待驗證。

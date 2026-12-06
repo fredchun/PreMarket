@@ -115,6 +115,9 @@ void Market::lastChance(){
             else if(!current.contains(s))note(s+" Nasdaq",e.isEmpty()?"無有效歷史指數":e);
         });
     }
+    // R18: exact benchmark pages, only for previously missing indices.
+    addDaily("^GSPC","https://www.investing.com/indices/us-spx-500-historical-data","Price","Investing標普500收盤參考");
+    addDaily("^STI","https://www.investing.com/indices/singapore-straits-time-historical-data","Price","Investing海峽指數收盤參考");
     addDaily("^STI","https://m.stockq.org/index/FSSTI.php?layout=legacy","Price","StockQ海峽日收盤");
     addDaily("CNH=X","https://www.investing.com/currencies/usd-cnh-historical-data","Price","Investing離岸匯率參考",true);
     if(!current.contains("^TWII")){
