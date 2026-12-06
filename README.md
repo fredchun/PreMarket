@@ -11,3 +11,5 @@ R16：SwipeView 橫向換頁、ListView 垂直滑動、Android 狀態列留白�
 R17: missing-only StockAnalysis historical close, Nasdaq index history, TWSE official monthly close, US Treasury yield, exact copper futures, STI and CNH historical fallback. No insecure redirect relaxation or substitute ETF/onshore currency. Device verification pending.
 
 R18：15頁全部放大字體，調整列高、分類選單及按鈕；僅對缺少的SPX和STI加入Investing正確歷史指數網址。保留R17.1原有來源。實機待驗證。
+
+R19：獨立手動驗證與70筆完整報表，驗證不覆蓋行情；股票、現貨指數及ECB參考匯率嘗試外部核對，其他項目明示未交叉驗證。R18下載路徑與UI保留。

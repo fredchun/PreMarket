@@ -106,7 +106,7 @@ ApplicationWindow {
             }
         }
         Text {Layout.fillWidth:true;color:"#e7c983";font.pixelSize:win.small;elide:Text.ElideRight;text:win.p[2]==="close"?win.stats[0]+" 漲 / "+win.stats[1]+" 跌 / "+win.stats[2]+" 平｜有效 "+(win.stats[0]+win.stats[1]+win.stats[2])+"/"+win.rows.length:win.page===13?"USD/TWD ↑ 台幣弱｜參考匯率非即時":win.page===14?"各市場時間不同｜日期見各列":"最新／收盤參考｜日期見各列"}
-        RowLayout {Layout.fillWidth:true;Text{Layout.fillWidth:true;text:market.status;color:"#b4c6dd";font.pixelSize:win.small;font.bold:true;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight}NavButton{text:"詳情";implicitHeight:Math.max(38,win.navSize+14);onClicked:{details.body=win.detailText();details.open()}}}
+        RowLayout {Layout.fillWidth:true;Text{Layout.fillWidth:true;text:market.status;color:"#b4c6dd";font.pixelSize:win.small;font.bold:true;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight}NavButton{text:"驗證";enabled:market.loaded&&!market.busy;onClicked:market.verify()} NavButton{text:"詳情";implicitHeight:Math.max(38,win.navSize+14);onClicked:{details.body=win.detailText();details.open()}}}
         RowLayout {Layout.fillWidth:true;spacing:3
             NavButton{text:"◀";Layout.fillWidth:true;onClicked:win.step(-1)}
             NavButton{text:"▶";Layout.fillWidth:true;onClicked:win.step(1)}
@@ -117,6 +117,6 @@ ApplicationWindow {
         }
     }
     Dialog {id:details;property string body:"";title:"行情資料詳情";modal:true;anchors.centerIn:parent;width:Math.min(win.width-20,680);height:Math.min(win.height-20,560);standardButtons:Dialog.Close
-        ScrollView{anchors.fill:parent;TextArea{text:details.body;readOnly:true;wrapMode:TextEdit.Wrap;font.pixelSize:win.base;selectByMouse:true}}
+        ColumnLayout{anchors.fill:parent;RowLayout{Layout.fillWidth:true;NavButton{text:"全70筆報表";Layout.fillWidth:true;onClicked:details.body=market.auditReport()} NavButton{text:"複製報表";Layout.fillWidth:true;onClicked:{market.copyAudit();details.body=market.auditReport()}}}ScrollView{Layout.fillWidth:true;Layout.fillHeight:true;TextArea{text:details.body;readOnly:true;wrapMode:TextEdit.Wrap;font.pixelSize:win.base;selectByMouse:true}}}
     }
 }

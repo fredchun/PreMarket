@@ -25,6 +25,9 @@ public:
  QString diagnostics() const {return notes.join('\n');}
  QVariantMap core() const;
  Q_INVOKABLE void refresh();
+ Q_INVOKABLE void verify();
+ Q_INVOKABLE QString auditReport() const;
+ Q_INVOKABLE void copyAudit() const;
  Q_INVOKABLE QString format(double value,int decimals,bool sign=false) const;
  Q_INVOKABLE QString stamp(QVariantMap q) const;
  bool selfTest();
@@ -36,6 +39,12 @@ private:
  struct Job {QUrl url; Callback cb; bool us=false;};
  QNetworkAccessManager net;
  QVariantMap cfg,saved,current,kinds;
+ QVariantMap auditResults;
+ bool auditing=false;
+ QString structural(QString s,QVariantMap q) const;
+ QString unit(QString s,QVariantMap q) const;
+ void compareAudit(QString s,QVariantMap q,QString source);
+ void finishAudit();
  QStringList notes; QString message=QStringLiteral("請按「更新」下載行情");
  bool active=false,done=false,usBlocked=false; int inflight=0,usInflight=0,stage=0,cboeAttempts=0; QQueue<Job> queue;
  QDateTime now() const {return fixedNow.isValid()?fixedNow:QDateTime::currentDateTimeUtc();}
