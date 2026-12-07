@@ -22,7 +22,7 @@ ApplicationWindow {
     property real base: Math.max(21, Math.min(37, width/18))
     property real small: Math.max(15, Math.min(22, base*0.72))
     property real navSize: Math.max(18, Math.min(25, base*0.85))
-    property var stats: { let up=0,down=0,flat=0; for(let r of rows){let q=market.quotes[r[1]]; if(!q || q.error || (p[2]==="close" && core.date && q.date!==core.date))continue; if(q.pct>0)up++;else if(q.pct<0)down++;else flat++}return [up,down,flat] }
+    property var stats: { let up=0,down=0,flat=0; for(let r of rows){let q=market.quotes[r[1]]; if(!q || q.error || (p[2]==="close" && (!core.date || q.date!==core.date || !q.daily_close)))continue; if(q.pct>0)up++;else if(q.pct<0)down++;else flat++}return [up,down,flat] }
     function syncPage(n) { if(n<0 || n>=order.length)return; page=order[n]; for(let i=0;i<market.groups.length;i++){let a=market.groups[i][1];for(let j=0;j<a.length;j++)if(a[j][1]===page){groupIndex=i;subIndex=j}} Qt.callLater(function(){let item=groupRow.children[groupIndex]; if(item)primary.contentX=Math.max(0,Math.min(primary.contentWidth-primary.width,groupIndex*(Math.max(61,win.navSize*2.5,(primary.width-21)/8)+3)-primary.width/3))}); if(rotator.running)rotator.restart() }
     function go(n) { let i=order.indexOf(n); if(i>=0){pager.setCurrentIndex(i);syncPage(i)} }
     function step(d){go(order[(order.indexOf(page)+d+order.length)%order.length])}
@@ -54,7 +54,7 @@ ApplicationWindow {
         }
         Text {Layout.fillWidth:true;text:(win.p[2]==="close"?"收盤參考":"最新／參考")+"｜"+win.day+(win.dates.length>1||win.dates.some(d=>win.p[2]==="close"&&win.core.date&&d!==win.core.date)?"｜異日":"")+(win.p[2]==="close"&&win.page!==0&&win.page!==2?"｜USD":"");color:"#bdcce3";font.pixelSize:win.small;elide:Text.ElideRight}
         Rectangle {visible:win.page===0;Layout.fillWidth:true;Layout.preferredHeight:visible?Math.max(33,win.small+15):0;color:"#15233b";radius:4
-            Text {anchors.fill:parent;anchors.margins:3;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;fontSizeMode:Text.HorizontalFit;minimumPixelSize:13;text:win.core.valid?"核心 "+win.core.direction+"  "+market.format(win.core.score,2,true)+"%｜"+win.core.weight+"% 權重":(market.busy?"核心資料更新中":"核心日期／資料待確認");color:win.core.valid?(win.core.score>0?"#f5a4a9":win.core.score<0?"#22dc83":"#ffd269"):"#a7b7d0";font.bold:true;font.pixelSize:win.small}
+            Text {anchors.fill:parent;anchors.margins:3;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;fontSizeMode:Text.HorizontalFit;minimumPixelSize:13;text:win.core.valid?"核心 "+win.core.direction+"  "+market.format(win.core.score,2,true)+"%｜"+win.core.weight+"% 權重":(market.busy?"核心資料更新中":("核心收盤待核｜"+(win.core.date||"交易日曆待更新")+"｜"+win.core.weight+"%"));color:win.core.valid?(win.core.score>0?"#f5a4a9":win.core.score<0?"#22dc83":"#ffd269"):"#a7b7d0";font.bold:true;font.pixelSize:win.small}
         }
         Rectangle {Layout.fillWidth:true;Layout.preferredHeight:Math.max(30,win.small+12);color:"#213c68"
             Row {anchors.fill:parent;Repeater{model:["名稱／代號",win.p[2]==="close"?"收盤參考價":"最新報價","漲跌幅／金額"];delegate:Text{required property var modelData;width:parent.width/3;height:parent.height;text:modelData;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;color:"#e0eaff";font.bold:true;font.pixelSize:win.small}}}
@@ -84,7 +84,7 @@ ApplicationWindow {
                 property bool valid:!!q.date && !q.error
                 property int digits:sym.endsWith("=X")?4:sym==="HG=F"?3:2
                 property color trend:valid?(q.pct>0?"#f5a4a9":q.pct<0?"#22dc83":"#f3f5fb"):"#a7b7d0"
-                property string shortDate:valid?(pagePane.pageData[2]==="close"?q.date.slice(5)+(win.core.date&&q.date!==win.core.date?" 異日":"")+(q.snapshot?" 參考":""):(q.market_ts?market.stamp(q):q.date.slice(5)+(q.reference?" 參考":q.daily_close?" 收盤":" 日線"))):""
+                property string shortDate:valid?(pagePane.pageData[2]==="close"?q.date.slice(5)+(win.core.date&&q.date!==win.core.date?" 舊":"")+(q.snapshot?" 參考":""):(q.market_ts?market.stamp(q):q.date.slice(5)+(q.reference?" 參考":q.daily_close?" 收盤":" 日線"))):""
                 RowLayout {anchors.fill:parent;anchors.margins:5;spacing:6
                     Column {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:2
                         Text {width:parent.width;text:win.width<650&&pagePane.pageIndex===1?rowItem.modelData[0].split(" ")[0]:rowItem.modelData[0];color:"#f3f5fb";font.pixelSize:win.base;font.bold:true;wrapMode:Text.WrapAtWordBoundaryOrAnywhere;maximumLineCount:2;elide:Text.ElideRight}
