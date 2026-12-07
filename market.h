@@ -24,6 +24,7 @@ public:
  QString status() const {return message;}
  QString diagnostics() const {return notes.join('\n');}
  QVariantMap core() const;
+ Q_INVOKABLE QString asiaExpected(QString s) const;
  Q_INVOKABLE void refresh();
  Q_INVOKABLE void verify();
  Q_INVOKABLE QString auditReport() const;
@@ -50,7 +51,7 @@ private:
  QDateTime now() const {return fixedNow.isValid()?fixedNow:QDateTime::currentDateTimeUtc();}
  QDateTime fixedNow;
  void enqueue(QString url,Callback cb,bool us=false); void pump(); void advance(); void finish();
- void fred(QStringList syms,bool retry=false); void frank(); void twse(); void special(); void usStocks(); void cboeNext(); void anueFallback(); void commodityFallback(); void indexBackup(); void lastChance(); void refreshStaleUS(); void retryStaleIndices(); void yahooPrimary(); QVariantMap yahooIndexClose(QString s,QByteArray bytes,QString target) const; static Pairs historyTable(QString html,QString valueName);
+ void fred(QStringList syms,bool retry=false); void frank(); void twse(); void special(); void usStocks(); void cboeNext(); void anueFallback(); void commodityFallback(); void indexBackup(); void lastChance(); void refreshStaleUS(); void retryStaleIndices(); void yahooPrimary(); void yahooAsia(); QVariantMap yahooAsiaClose(QString s,QByteArray bytes,QString target) const; QVariantMap yahooIndexClose(QString s,QByteArray bytes,QString target) const; static Pairs historyTable(QString html,QString valueName);
  QStringList missing() const; void merge(QString s,QVariantMap q); void note(QString s,QString e);
  QVariantMap daily(QString s,Pairs p,QString source,bool ref=false) const;
  QVariantMap snapshot(QString s,double price,double prev,QDateTime ts,QString source) const;
