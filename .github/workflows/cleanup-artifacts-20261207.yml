@@ -11,19 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Delete only explicitly selected old build artifacts
+      - name: Remove explicitly selected duplicate artifacts and old diagnostics
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          for id in 15961740607 15961026754 15960006311; do
-            if gh api --method DELETE "repos/$REPO/actions/artifacts/$id" >/dev/null; then
-              echo "Deleted artifact $id"
-            else
-              echo "::error::Failed to delete artifact $id"
-              exit 1
-            fi
+          for id in 15962016416; do
+            gh api --method DELETE "repos/$REPO/actions/artifacts/$id" >/dev/null
+            echo "Deleted artifact $id"
           done
-          echo "Cleanup complete. Releases, branches, signing caches and source artifacts untouched."
+          echo "Cleanup complete. Releases, Git source, signing caches and latest download artifacts untouched."
