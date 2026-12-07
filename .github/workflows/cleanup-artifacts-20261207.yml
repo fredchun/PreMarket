@@ -1,0 +1,29 @@
+name: One-time cleanup of old build artifacts
+on:
+  push:
+    branches: [maintenance/artifact-cleanup-20261207]
+    paths: ['.github/workflows/cleanup-artifacts-20261207.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete only explicitly selected old build artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for id in 15961740607 15961026754 15960006311; do
+            if gh api --method DELETE "repos/$REPO/actions/artifacts/$id" >/dev/null; then
+              echo "Deleted artifact $id"
+            else
+              echo "::error::Failed to delete artifact $id"
+              exit 1
+            fi
+          done
+          echo "Cleanup complete. Releases, branches, signing caches and source artifacts untouched."
