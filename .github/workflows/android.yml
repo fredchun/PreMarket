@@ -94,4 +94,4 @@ jobs:
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "r20.2-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" dist/PreMarket.apk --target "$GITHUB_SHA" --title "PreMarket R20.2 Android" --notes 'R20.2 Yahoo-first US cash close, existing providers as fallback. ARM64. Temporary signing is allowed when no permanent secrets are configured; a different signing key requires uninstalling the old app before installing. See build log for signature details.'
+        run: gh release create "r20.3-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" dist/PreMarket.apk --target "$GITHUB_SHA" --title "PreMarket R20.3 Android" --notes 'R20.3 single classified list, Yahoo-first US cash close. ARM64. Temporary signing is allowed when no permanent secrets are configured; a different signing key requires uninstalling the old app before installing. See build log for signature details.'
