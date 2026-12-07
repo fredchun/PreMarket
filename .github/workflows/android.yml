@@ -58,20 +58,27 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SIGNING_CERT_SHA256: ${{ secrets.SIGNING_CERT_SHA256 }}
         run: |
           set -euo pipefail
           APK=$(find build-android -path '*/outputs/apk/*' -name '*.apk' -print -quit)
           test -n "$APK"
           mkdir -p dist
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$SIGNING_CERT_SHA256" ]; then
             echo '::error::Original signing secrets are required. Refusing to generate or publish an APK with a different signature.'
             exit 1
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/premarket.jks"
           "$TOOLS/zipalign" -P 16 -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
           "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/premarket.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out dist/PreMarket.apk "$RUNNER_TEMP/aligned.apk"
-          "$TOOLS/apksigner" verify --verbose --print-certs dist/PreMarket.apk
+          "$TOOLS/apksigner" verify --verbose --print-certs dist/PreMarket.apk > "$RUNNER_TEMP/premarket-cert.txt"
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/premarket-cert.txt" | head -n 1)
+          if [ -z "$actual" ] || [ "$actual" != "$SIGNING_CERT_SHA256" ]; then
+            echo '::error::Signing certificate fingerprint mismatch. Refusing to publish APK.'
+            exit 1
+          fi
+          echo 'Permanent signing certificate verified.'
       - uses: actions/upload-artifact@v4
         with:
           name: PreMarket-APK
