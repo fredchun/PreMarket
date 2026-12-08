@@ -707,8 +707,11 @@ bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC)
     ok=ok&&stockAnalysisClose("TSM",drFixture,"2026-12-07").value("price").toDouble()==340.8;
     ok=ok&&stockAnalysisClose("UMC",drFixture,"2026-12-07").isEmpty()&&stockAnalysisClose("TSM",drFixture,"2026-12-04").isEmpty();
     ok=ok&&stockAnalysisClose("NVDA",QString(drFixture).replace("(TSM)","(NVDA)"),"2026-12-07").value("price").toDouble()==340.8&&stockAnalysisClose("^SOX",drFixture,"2026-12-07").isEmpty();
+    fixedNow=QDateTime(QDate(2026,12,7),QTime(23,50),Qt::UTC);
     auto oldAsia=QVariantMap{{"symbol","^N225"},{"price",101.0},{"previous",100.0},{"change",1.0},{"pct",1.0},{"date","2026-12-07"},{"prev_date","2026-12-04"},{"source","測試日收盤"}};
     ok=ok&&structural("^N225",oldAsia)=="內部檢查通過";
+    fixedNow=QDateTime(QDate(2026,12,8),QTime(0,41),Qt::UTC);
+    ok=ok&&structural("^N225",oldAsia)!="內部檢查通過";
     oldAsia["date"]="2026-12-04";oldAsia["prev_date"]="2026-12-03";
     ok=ok&&structural("^N225",oldAsia)!="內部檢查通過";
     fixedNow=QDateTime(QDate(2026,12,8),QTime(6,43),Qt::UTC);
