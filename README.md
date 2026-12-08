@@ -35,3 +35,5 @@ R20.7：台灣 ADR/GDR 先 StockAnalysis 歷史收盤（OTC 使用 OTC 路徑）
 R20.8：所有美股個股及台灣 ADR/GDR 統一 StockAnalysis → Yahoo → 鉅亨最後備援；DLELY 另保留原 Investing 補查。美股指數 Yahoo 優先，其餘 FRED/Cboe/Nasdaq/Investing/StockQ 等先於鉅亨。維持原亞洲、匯率、期貨等取得路徑、73 項、UI 及簽章流程。驗證模組維持 R20.7。新增一般美股 StockAnalysis 日期及代號解析測試。
 
 R20.9：亞股從開市起檢查當日報價，Yahoo 日線收盤優先於快照、StockQ 當日報價備援；台股及亞股提早排入更新，盤中快照非正式收盤，舊日期標待核。核心美股權重達門檻即呈現。73項、美股來源順序及簽章不變。實機待驗證。
+
+R20.10：海外亞股優先 StockQ 手機新版 → 手機舊版 → 桌機版，僅缺當日有效報價才轉 Yahoo。StockQ 亞洲總表未列 KOSDAQ，仍使用 Yahoo。保留日期、時間、漲跌驗證及台股證交所、美股既有路徑；行動版原始 HTML 實際數值尚待裝置驗證。

@@ -536,30 +536,49 @@ QVariantMap Market::stockQAsia(QString s,QStringList row)const{
     }
     return out;
 }
-void Market::stockQAsiaFallback(){
+bool Market::asiaQuoteReady(QString s)const{
+    auto q=current.value(s).toMap();
+    return !q.isEmpty()&&!q.contains("error")&&q.value("date").toString()==asiaQuoteTarget(s);
+}
+void Market::parseStockQAsia(QString html){
     const QMap<QString,QString> names{{"澳洲","^AXJO"},{"澳洲股市","^AXJO"},{"日經225","^N225"},{"韓國","^KS11"},{"KOSDAQ","^KQ11"},{"韓國KOSDAQ","^KQ11"},{"上海綜合","000001.SS"},{"深證成指","399001.SZ"},{"香港恆生","^HSI"},{"香港恒生","^HSI"},{"香港國企","^HSCE"},{"新加坡","^STI"}};
-    auto url=QString("https://stockq.org/market/asia.php");
-    enqueue(url,[this,names](QByteArray b,QString e,int){
-        if(!e.isEmpty()){note("StockQ亞股",e);return;}
-        bool table=false;
-        for(auto row:htmlRows(decode(b))){
-            for(auto &cell:row)cell=clean(cell);
-            if(row.size()==9&&row[0]=="股市"&&row[1]=="指數"&&row[2]=="漲跌"&&row[3]=="比例"&&row[8]=="當地時間"){table=true;continue;}
-            if(!table||row.size()!=9)continue;
-            auto s=names.value(row[0]);if(s.isEmpty())continue;
-            auto old=current.value(s).toMap();
-            if(old.value("date").toString()==asiaQuoteTarget(s)&&old.value("daily_close").toBool())continue;
-            auto q=stockQAsia(s,row);
-            if(!q.isEmpty())merge(s,q);
-        }
+    const QRegularExpression mobileName(R"(^(.+?)(\d{1,2}[:/]\d{2})$)");
+    const QRegularExpression mobileChange(R"(^([+-]?\d[\d,.]*)%([+-]?\d[\d,.]*)$)");
+    for(auto row:htmlRows(html)){
+        for(auto &cell:row)cell=clean(cell);
+        QStringList normalized;
+        if(row.size()==9||row.size()==5){
+            normalized={row[0],row[1],row[2],row[3],"","","","",row.last()};
+        }else if(row.size()==3){
+            // Modern mobile layout combines market with local time, and percent with points.
+            auto a=mobileName.match(row[0]),c=mobileChange.match(row[2]);
+            if(!a.hasMatch()||!c.hasMatch())continue;
+            normalized={a.captured(1),row[1],c.captured(2),c.captured(1),"","","","",a.captured(2)};
+        }else continue;
+        auto s=names.value(normalized[0]);
+        if(s.isEmpty()||!kinds.contains(s)||asiaQuoteReady(s))continue;
+        auto q=stockQAsia(s,normalized);
+        if(!q.isEmpty())merge(s,q);
+    }
+}
+void Market::stockQAsiaPrimary(int attempt){
+    const QStringList urls{"https://m.stockq.org/asia.php","https://m.stockq.org/asia.php?layout=legacy","https://www.stockq.org/market/asia.php"};
+    // KOSDAQ is not present in the StockQ Asia table; leave it for Yahoo.
+    bool missingStockQ=false;
+    for(auto s:QStringList{"^N225","^KS11","^HSI","^HSCE","000001.SS","399001.SZ","^STI","^AXJO"})
+        if(!asiaQuoteReady(s))missingStockQ=true;
+    if(attempt>=urls.size()||!missingStockQ){yahooAsia();return;}
+    enqueue(urls[attempt],[this,attempt](QByteArray b,QString e,int){
+        if(e.isEmpty())parseStockQAsia(decode(b));
+        else note("StockQ亞股",e);
+        stockQAsiaPrimary(attempt+1);
     });
 }
 void Market::yahooAsia(){
     for(auto s:kinds.keys()){
         auto target=asiaQuoteTarget(s);
         if(target.isEmpty()||s=="^TWII")continue;
-        auto q=current.value(s).toMap();
-        if(q.value("date").toString()==target&&q.value("daily_close").toBool())continue;
+        if(asiaQuoteReady(s))continue;
         auto suffix="/v8/finance/chart/"+enc(s)+"?range=15d&interval=1d";
         enqueue("https://query1.finance.yahoo.com"+suffix,[this,s,target,suffix](QByteArray b,QString e,int code){
             auto q=e.isEmpty()?yahooAsiaQuote(s,b,target):QVariantMap{};
@@ -624,7 +643,7 @@ void Market::retryStaleIndices(){
         });
     }
 }
-void Market::refresh(){if(active)return;auditResults.clear();active=true;done=false;stage=0;usBlocked=false;cboeAttempts=0;notes.clear();current.clear();message="更新中｜全部行情";emit changed();twse();yahooAsia();stockQAsiaFallback();stockAnalysisPrimaryStocks();yahooPrimary(false);pump();}
+void Market::refresh(){if(active)return;auditResults.clear();active=true;done=false;stage=0;usBlocked=false;cboeAttempts=0;notes.clear();current.clear();message="更新中｜全部行情";emit changed();twse();stockQAsiaPrimary();stockAnalysisPrimaryStocks();yahooPrimary(false);pump();}
 void Market::advance(){++stage;if(stage==1)yahooPrimary(true);else if(stage==2){fred(missing());frank();if(!current.contains("^TWII"))twse();special();}else if(stage==3)cboeNext();else if(stage==4)anueFallback();else if(stage==5)commodityFallback();else if(stage==6)lastChance();else if(stage==7)refreshStaleUS();else if(stage==8)retryStaleIndices();else if(stage==9){indexBackup();usStocks();}else {finish();return;}pump();}
 void Market::finish(){int ok=current.size();for(auto s:missing()){QVariantMap q{{"symbol",s},{"error","來源無有效行情"}};current[s]=q;if(!saved.contains(s))saved[s]=q;}active=false;done=true;message=now().toTimeZone(tw()).toString("MM/dd HH:mm")+QString("｜%1/%2｜缺 %3").arg(ok).arg(kinds.size()).arg(kinds.size()-ok);int stale=0;auto target=iso(expectedUS(now().toTimeZone(ny())));for(auto s:kinds.keys()){auto q=current.value(s).toMap();if(kinds.value(s)=="close"&&!q.contains("error")&&(target.isEmpty()||q.value("date").toString()!=target||!q.value("daily_close").toBool()))++stale;}int asiaPending=0;for(auto s:kinds.keys()){auto expected=asiaQuoteTarget(s);auto q=current.value(s).toMap();if(!expected.isEmpty()&&(q.contains("error")||q.value("date").toString()<expected))++asiaPending;}message+=QString("｜美股待核 %1｜亞股待核 %2").arg(stale).arg(asiaPending);QMap<QString,int> count;for(auto v:current){auto q=v.toMap();if(!q.contains("error"))++count[q.value("source").toString()];}QStringList summary;for(auto i=count.begin();i!=count.end();++i)summary<<i.key()+QString::number(i.value());QStringList absent;for(auto s:current.keys())if(current.value(s).toMap().contains("error"))absent<<s;notes.prepend(message+"\n"+summary.join("｜")+"\n缺漏代號："+absent.join("、"));emit changed();}
 QVariantMap Market::core()const{
@@ -703,4 +722,14 @@ bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC)
     QStringList sqrow{"香港恆生","22500","100","0.45%","22600","22400","22450","0%","14:35"};
     ok=ok&&stockQAsia("^HSI",sqrow).value("date")=="2026-12-08";
     sqrow[8]="12/07";ok=ok&&stockQAsia("^HSI",sqrow).isEmpty();
-    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.9 native parser and session tests":"FAIL R20.9 native parser and session tests");return ok;}
+    current.clear();saved.clear();
+    parseStockQAsia(html({"香港恆生 14:35","22,500","+0.45% +100"}));
+    ok=ok&&asiaQuoteReady("^HSI")&&current.value("^HSI").toMap().value("price").toDouble()==22500;
+    parseStockQAsia(html({"上海綜合","3600","-18","-0.50%","14:33"}));
+    ok=ok&&asiaQuoteReady("000001.SS")&&current.value("000001.SS").toMap().value("price").toDouble()==3600;
+    parseStockQAsia(html({"香港國企 14:35","","%"}));
+    ok=ok&&!asiaQuoteReady("^HSCE");
+    parseStockQAsia(html({"香港恆生 14:36","22,600","+0.90% +200"}));
+    ok=ok&&current.value("^HSI").toMap().value("price").toDouble()==22500;
+    saved.clear();
+    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.10 native parser and session tests":"FAIL R20.10 native parser and session tests");return ok;}

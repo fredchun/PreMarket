@@ -94,4 +94,4 @@ jobs:
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "r20.9-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" dist/PreMarket.apk --target "$GITHUB_SHA" --title "PreMarket R20.9 Android" --notes 'R20.9 Asia current-session quotes with StockQ fallback; US providers unchanged. ARM64. Temporary signing is allowed when no permanent secrets are configured; a different signing key requires uninstalling the old app before installing. See build log for signature details.'
+        run: gh release create "r20.10-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" dist/PreMarket.apk --target "$GITHUB_SHA" --title "PreMarket R20.10 Android" --notes 'R20.10 StockQ mobile first for Asia, Yahoo missing-only; US providers unchanged. ARM64. Temporary signing is allowed when no permanent secrets are configured; a different signing key requires uninstalling the old app before installing. See build log for signature details.'
