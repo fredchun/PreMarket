@@ -1,0 +1,38 @@
+name: Inspect StockQ rendered display
+on:
+  push:
+    branches: [diagnostic-stockq-asia]
+    paths: ['.github/workflows/diagnostic-stockq-render.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Install Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Inspect normal page rendering and resource status
+        run: |
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json
+          with sync_playwright() as p:
+              browser=p.chromium.launch(headless=True)
+              page=browser.new_page(**p.devices["Pixel 7"])
+              page.on("pageerror",lambda e: print("PAGE ERROR",str(e),flush=True))
+              page.on("requestfailed",lambda r: print("REQUEST FAILED",r.url,r.failure,flush=True) if "stockq.org" in r.url else None)
+              page.on("response",lambda r: print("HTTP",r.status,r.url,flush=True) if "stockq.org" in r.url else None)
+              for url in ["https://m.stockq.org/asia.php","https://m.stockq.org/asia.php?layout=legacy","https://www.stockq.org/market/asia.php"]:
+                  try:
+                      page.goto(url,wait_until="domcontentloaded",timeout=30000)
+                      page.wait_for_timeout(4000)
+                      print("PAGE",page.url,page.title(),flush=True)
+                      print("VISIBLE TEXT",page.locator("body").inner_text()[:3500],flush=True)
+                      rows=page.locator("tr").evaluate_all("""rows=>rows.filter(r=>r.querySelector('.sq-obfuscated')).slice(0,15).map(r=>({text:r.innerText,fields:Array.from(r.querySelectorAll('.sq-obfuscated')).slice(0,3).map(e=>({text:e.innerText,display:getComputedStyle(e).display,before:getComputedStyle(e,'::before').content,after:getComputedStyle(e,'::after').content,children:e.children.length}))}))""")
+                      print("RENDERED ROWS",json.dumps(rows,ensure_ascii=False),flush=True)
+                  except Exception as e: print("ERROR",str(e),flush=True)
+              browser.close()
+          PY
