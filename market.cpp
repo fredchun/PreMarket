@@ -8,6 +8,10 @@
 #include <limits>
 #include <algorithm>
 #include <stdexcept>
+#ifdef Q_OS_ANDROID
+#include <QJniObject>
+#include <QCoreApplication>
+#endif
 static const double NaN=std::numeric_limits<double>::quiet_NaN();
 static bool positive(double v){return std::isfinite(v)&&v>0;}
 static QString iso(QDate d){return d.toString(Qt::ISODate);}
@@ -60,7 +64,7 @@ void Market::merge(QString s,QVariantMap q){if(q.isEmpty()||!kinds.contains(s))r
     if(!older)saved[s]=q;
 }message=QString("下載 %1/%2｜多來源備援").arg(current.size()).arg(kinds.size());emit changed();}
 void Market::enqueue(QString url,Callback cb,bool us){queue.enqueue({QUrl(url),std::move(cb),us});}
-void Market::pump(){while(inflight<8&&!queue.isEmpty()){int ix=-1;for(int i=0;i<queue.size();++i)if(!queue[i].us||usBlocked||usInflight<3){ix=i;break;}if(ix<0)break;auto j=queue.takeAt(ix);if(j.us&&usBlocked)continue;QNetworkRequest req(j.url);req.setRawHeader("User-Agent","Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");req.setRawHeader("Accept","text/csv,application/json,text/html,*/*");if(j.url.host()=="fred.stlouisfed.org")req.setAttribute(QNetworkRequest::Http2AllowedAttribute,false);if(j.url.host()=="api.nasdaq.com"){req.setRawHeader("Accept","application/json");req.setRawHeader("Referer","https://www.nasdaq.com/");req.setRawHeader("Origin","https://www.nasdaq.com");}if(j.url.host()=="mis.twse.com.tw")req.setRawHeader("Referer","https://mis.twse.com.tw/stock/index.jsp");req.setTransferTimeout(j.url.host()=="fred.stlouisfed.org"?20000:9000);auto r=net.get(req);++inflight;if(j.us)++usInflight;auto deadline=new QTimer(r);deadline->setSingleShot(true);connect(deadline,&QTimer::timeout,r,&QNetworkReply::abort);deadline->start(j.url.host()=="fred.stlouisfed.org"?30000:15000);connect(r,&QNetworkReply::readyRead,r,[r](){if(r->bytesAvailable()>4000000)r->abort();});connect(r,&QNetworkReply::finished,this,[this,r,j,deadline](){deadline->stop();int code=r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();QString err=r->error()==QNetworkReply::NoError?QString():r->errorString();if(j.us&&(code==401||code==403||code==429))usBlocked=true;auto bytes=r->readAll();if(bytes.size()>4000000)err="資料過大";--inflight;if(j.us)--usInflight;j.cb(bytes,err,code);r->deleteLater();pump();});}if(inflight==0&&queue.isEmpty()&&active){if(auditing)finishAudit();else advance();}}
+void Market::pump(){while(inflight<8&&!queue.isEmpty()){int ix=-1;for(int i=0;i<queue.size();++i)if(!queue[i].us||usBlocked||usInflight<3){ix=i;break;}if(ix<0)break;auto j=queue.takeAt(ix);if(j.us&&usBlocked)continue;QNetworkRequest req(j.url);req.setRawHeader("User-Agent","Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");req.setRawHeader("Accept","text/csv,application/json,text/html,*/*");if(j.url.host()=="fred.stlouisfed.org")req.setAttribute(QNetworkRequest::Http2AllowedAttribute,false);if(j.url.host()=="api.nasdaq.com"){req.setRawHeader("Accept","application/json");req.setRawHeader("Referer","https://www.nasdaq.com/");req.setRawHeader("Origin","https://www.nasdaq.com");}if(j.url.host()=="mis.twse.com.tw")req.setRawHeader("Referer","https://mis.twse.com.tw/stock/index.jsp");req.setTransferTimeout(j.url.host()=="fred.stlouisfed.org"?20000:9000);auto r=net.get(req);++inflight;if(j.us)++usInflight;auto deadline=new QTimer(r);deadline->setSingleShot(true);connect(deadline,&QTimer::timeout,r,&QNetworkReply::abort);deadline->start(j.url.host()=="fred.stlouisfed.org"?30000:15000);connect(r,&QNetworkReply::readyRead,r,[r](){if(r->bytesAvailable()>4000000)r->abort();});connect(r,&QNetworkReply::finished,this,[this,r,j,deadline](){deadline->stop();int code=r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();QString err=r->error()==QNetworkReply::NoError?QString():r->errorString();if(j.us&&(code==401||code==403||code==429))usBlocked=true;auto bytes=r->readAll();if(bytes.size()>4000000)err="資料過大";--inflight;if(j.us)--usInflight;j.cb(bytes,err,code);r->deleteLater();pump();});}if(inflight==0&&queue.isEmpty()&&active&&!stockQWebPending){if(auditing)finishAudit();else advance();}}
 void Market::fred(QStringList syms,bool retry){auto map=cfg.value("FRED_SERIES").toMap();QStringList ids,wanted;for(auto s:syms)if(map.contains(s)){ids<<map[s].toString();wanted<<s;}if(ids.isEmpty())return;QString url="https://fred.stlouisfed.org/graph/fredgraph.csv?id="+enc(ids.join(','))+"&cosd="+iso(now().toTimeZone(tw()).date().addDays(-20));enqueue(url,[this,map,wanted,retry](QByteArray b,QString err,int code){QString t=decode(b);for(auto s:wanted){QVariantMap q;if(err.isEmpty()){bool ref=cfg.value("FX_PAIRS").toMap().contains(s)||s=="^TNX"||s=="^N225";q=daily(s,csvPairs(t,map.value(s).toString()),ref?"FRED參考":"FRED日收盤",ref);if(s=="^N225"&&!q.isEmpty()){q["reference"]=false;q["daily_close"]=true;q["source"]="FRED日線";}merge(s,q);}if(q.isEmpty()&&!retry&&code!=401&&code!=403&&code!=429&&QStringList{"^DJI","^GSPC","^IXIC","^SOX","^VIX","^TNX","^N225"}.contains(s))fred({s},true);if(q.isEmpty()&&(retry||code==401||code==403||code==429))note(s+" FRED",err.isEmpty()?"無有效日線":err);}if(!err.isEmpty())note("FRED",err);});}
 void Market::frank(){auto map=cfg.value("FX_PAIRS").toMap();QStringList codes;for(auto v:map)codes<<v.toList().value(0).toString();auto end=now().toTimeZone(tw()).date();enqueue("https://api.frankfurter.dev/v1/"+iso(end.addDays(-12))+".."+iso(end)+"?base=USD&symbols="+enc(codes.join(',')),[this,map](QByteArray b,QString e,int){auto p=json(b).toMap();if(!e.isEmpty()||p.value("base")!="USD"){note("Frankfurter",e.isEmpty()?"無有效 USD 匯率":e);return;}auto rates=p.value("rates").toMap();for(auto s:map.keys()){auto spec=map.value(s).toList();Pairs pairs;for(auto it=rates.begin();it!=rates.end();++it){double v=num(it.value().toMap().value(spec[0].toString()));if(positive(v))pairs.append({it.key(),QString::number(spec[1].toBool()?1/v:v,'g',16)});}merge(s,daily(s,pairs,"ECB參考匯率",true));}});}
 void Market::twse(){enqueue("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0",[this](QByteArray b,QString e,int){if(e.isEmpty())for(auto item:json(b).toMap().value("msgArray").toList()){auto r=item.toMap();if(r.value("c")!="t00")continue;auto d=day(r.value("d").toString());auto t=QTime::fromString(r.value("t").toString(),"HH:mm:ss");auto q=snapshot("^TWII",num(r.value("z")),num(r.value("y")),QDateTime(d,t,tw()),"TWSE");if(!q.isEmpty()){merge("^TWII",q);return;}}note("TWSE",e.isEmpty()?"無有效加權指數":e);});}
@@ -561,6 +565,42 @@ void Market::parseStockQAsia(QString html){
         if(!q.isEmpty())merge(s,q);
     }
 }
+void Market::startStockQBrowser(){
+#ifdef Q_OS_ANDROID
+    stockQWebPending=true;
+    const auto context=QNativeInterface::QAndroidApplication::context();
+    if(!context.isValid()){stockQWebPending=false;yahooAsia();return;}
+    const int serial=++stockQSerial;
+    QJniObject::callStaticMethod<void>("org/fred/premarket/StockQBrowser","start","(Landroid/content/Context;I)V",context.object<jobject>(),jint(serial));
+    auto *timer=new QTimer(this);
+    auto *clock=new QElapsedTimer;clock->start();
+    connect(timer,&QTimer::timeout,this,[this,timer,clock,serial](){
+        auto data=QJniObject::callStaticObjectMethod("org/fred/premarket/StockQBrowser","result","(I)Ljava/lang/String;",jint(serial));
+        const QString raw=data.isValid()?data.toString():QString{};
+        if(raw.isEmpty()&&clock->elapsed()<18000)return;
+        timer->stop();timer->deleteLater();delete clock;
+        QJniObject::callStaticMethod<void>("org/fred/premarket/StockQBrowser","stop","(I)V",jint(serial));
+        const auto rows=json(raw.toUtf8()).toList();
+        int n=0;
+        const QMap<QString,QString> names{{"澳洲股市","^AXJO"},{"日經225","^N225"},{"韓國","^KS11"},{"上海綜合","000001.SS"},{"深證成指","399001.SZ"},{"香港恆生","^HSI"},{"香港國企","^HSCE"},{"新加坡","^STI"}};
+        for(const auto &v:rows){
+            const auto a=v.toList();if(a.size()!=5)continue;
+            const auto s=names.value(clean(a[0].toString()));
+            if(s.isEmpty()||asiaQuoteReady(s))continue;
+            QStringList row{a[0].toString(),a[1].toString(),a[2].toString(),a[3].toString(),"","","","",a[4].toString()};
+            auto q=stockQAsia(s,row);
+            if(q.isEmpty())continue;
+            q["source"]=q.value("market_ts").toLongLong()?"StockQ WebView報價":"StockQ WebView收盤參考";
+            merge(s,q);++n;
+        }
+        note("StockQ WebView",QString("取得 %1/8；缺漏轉 Yahoo").arg(n));
+        stockQWebPending=false;yahooAsia();pump();
+    });
+    timer->start(500);
+#else
+    stockQAsiaPrimary();
+#endif
+}
 void Market::stockQAsiaPrimary(int attempt){
     const QStringList urls{"https://m.stockq.org/asia.php","https://m.stockq.org/asia.php?layout=legacy","https://www.stockq.org/market/asia.php"};
     // KOSDAQ is not present in the StockQ Asia table; leave it for Yahoo.
@@ -643,7 +683,7 @@ void Market::retryStaleIndices(){
         });
     }
 }
-void Market::refresh(){if(active)return;auditResults.clear();active=true;done=false;stage=0;usBlocked=false;cboeAttempts=0;notes.clear();current.clear();message="更新中｜全部行情";emit changed();twse();stockQAsiaPrimary();stockAnalysisPrimaryStocks();yahooPrimary(false);pump();}
+void Market::refresh(){if(active)return;auditResults.clear();active=true;done=false;stage=0;usBlocked=false;cboeAttempts=0;notes.clear();current.clear();message="更新中｜全部行情";emit changed();twse();startStockQBrowser();stockAnalysisPrimaryStocks();yahooPrimary(false);pump();}
 void Market::advance(){++stage;if(stage==1)yahooPrimary(true);else if(stage==2){fred(missing());frank();if(!current.contains("^TWII"))twse();special();}else if(stage==3)cboeNext();else if(stage==4)anueFallback();else if(stage==5)commodityFallback();else if(stage==6)lastChance();else if(stage==7)refreshStaleUS();else if(stage==8)retryStaleIndices();else if(stage==9){indexBackup();usStocks();}else {finish();return;}pump();}
 void Market::finish(){int ok=current.size();for(auto s:missing()){QVariantMap q{{"symbol",s},{"error","來源無有效行情"}};current[s]=q;if(!saved.contains(s))saved[s]=q;}active=false;done=true;message=now().toTimeZone(tw()).toString("MM/dd HH:mm")+QString("｜%1/%2｜缺 %3").arg(ok).arg(kinds.size()).arg(kinds.size()-ok);int stale=0;auto target=iso(expectedUS(now().toTimeZone(ny())));for(auto s:kinds.keys()){auto q=current.value(s).toMap();if(kinds.value(s)=="close"&&!q.contains("error")&&(target.isEmpty()||q.value("date").toString()!=target||!q.value("daily_close").toBool()))++stale;}int asiaPending=0;for(auto s:kinds.keys()){auto expected=asiaQuoteTarget(s);auto q=current.value(s).toMap();if(!expected.isEmpty()&&(q.contains("error")||q.value("date").toString()<expected))++asiaPending;}message+=QString("｜美股待核 %1｜亞股待核 %2").arg(stale).arg(asiaPending);QMap<QString,int> count;for(auto v:current){auto q=v.toMap();if(!q.contains("error"))++count[q.value("source").toString()];}QStringList summary;for(auto i=count.begin();i!=count.end();++i)summary<<i.key()+QString::number(i.value());QStringList absent;for(auto s:current.keys())if(current.value(s).toMap().contains("error"))absent<<s;notes.prepend(message+"\n"+summary.join("｜")+"\n缺漏代號："+absent.join("、"));emit changed();}
 QVariantMap Market::core()const{
@@ -735,4 +775,4 @@ bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC)
     parseStockQAsia(html({"香港恆生 14:36","22,600","+0.90% +200"}));
     ok=ok&&current.value("^HSI").toMap().value("price").toDouble()==22500;
     saved.clear();
-    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.10 native parser and session tests":"FAIL R20.10 native parser and session tests");return ok;}
+    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.11 native parser and session tests":"FAIL R20.11 native parser and session tests");return ok;}
