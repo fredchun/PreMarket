@@ -1,0 +1,67 @@
+name: Clean old PreMarket APKs only
+on:
+  push:
+    branches: [cleanup-old-apks-r2012]
+    paths: ['.github/workflows/cleanup-old-apks-r2012.yml','maintenance/old-apks-r2012.json']
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: cleanup-old-apks-r2012
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    if: github.repository == 'fredchun/PreMarket' && github.ref == 'refs/heads/cleanup-old-apks-r2012'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify allowlist, delete only old APK files and APK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, os
+          repo=os.environ["GITHUB_REPOSITORY"]
+          assert repo=="fredchun/PreMarket"
+          plan=json.load(open("maintenance/old-apks-r2012.json"))
+          def paged(path):
+              return json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",path],text=True))
+          def snapshot():
+              return {a["id"]:{"id":a["id"],"tag":r["tag_name"],"name":a["name"],"size":a["size"]} for page in paged(f"repos/{repo}/releases?per_page=100") for r in page for a in r["assets"]}
+          def artifact_snapshot():
+              return {a["id"]:{"id":a["id"],"name":a["name"],"size":a["size_in_bytes"],"run":a["workflow_run"]["id"]} for page in paged(f"repos/{repo}/actions/artifacts?per_page=100") for a in page["artifacts"] if not a["expired"]}
+          before=snapshot()
+          abefore=artifact_snapshot()
+          k=plan["keep"]
+          ka=plan["keepArtifact"]
+          assert before.get(k["id"])==k and k["tag"]=="r20.12-48012914407-1"
+          assert abefore.get(ka["id"])==ka and ka["run"]==48012914407
+          targets={}
+          atargets={}
+          for a in plan["old"]:
+              assert a["id"]!=k["id"] and a["tag"]!=k["tag"] and a["name"]=="PreMarket.apk"
+              if a["id"] not in before: continue
+              assert before[a["id"]]==a
+              targets[a["id"]]=a
+          for a in plan["oldArtifacts"]:
+              assert a["id"]!=ka["id"] and a["run"]!=ka["run"] and a["name"]=="PreMarket-APK"
+              if a["id"] not in abefore: continue
+              assert abefore[a["id"]]==a
+              atargets[a["id"]]=a
+          for aid,a in targets.items():
+              subprocess.run(["gh","api","--method","DELETE",f"repos/{repo}/releases/assets/{aid}"],check=True)
+              print("Deleted release APK",a["tag"],aid,flush=True)
+          for aid,a in atargets.items():
+              subprocess.run(["gh","api","--method","DELETE",f"repos/{repo}/actions/artifacts/{aid}"],check=True)
+              print("Deleted APK artifact",a["run"],aid,flush=True)
+          after=snapshot()
+          aafter=artifact_snapshot()
+          assert all(aid not in after for aid in targets)
+          assert all(aid not in aafter for aid in atargets)
+          assert all(after.get(aid)==a for aid,a in before.items() if aid not in targets)
+          assert all(aafter.get(aid)==a for aid,a in abefore.items() if aid not in atargets)
+          result={"release_apks_deleted":len(targets),"artifacts_deleted":len(atargets),"release_bytes_removed":sum(a["size"] for a in targets.values()),"artifact_bytes_removed":sum(a["size"] for a in atargets.values()),"retained_release":k,"retained_artifact":ka}
+          print("VERIFIED",json.dumps(result),flush=True)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write("## Verified cleanup\n\n"+json.dumps(result,indent=2)+"\n")
+          PY

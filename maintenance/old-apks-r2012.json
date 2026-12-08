@@ -1,0 +1,174 @@
+{
+  "keep": {
+    "id": 849355225,
+    "tag": "r20.12-48012914407-1",
+    "name": "PreMarket.apk",
+    "size": 24431389
+  },
+  "old": [
+    {
+      "id": 848109906,
+      "tag": "r20.8-47958747677-1",
+      "name": "PreMarket.apk",
+      "size": 24402717
+    },
+    {
+      "id": 848064647,
+      "tag": "r20.7-47956192447-1",
+      "name": "PreMarket.apk",
+      "size": 24402717
+    },
+    {
+      "id": 847984766,
+      "tag": "r20.6-47952015889-1",
+      "name": "PreMarket.apk",
+      "size": 24394525
+    },
+    {
+      "id": 849285573,
+      "tag": "r20.11-48010047167-1",
+      "name": "PreMarket.apk",
+      "size": 24431389
+    },
+    {
+      "id": 849184317,
+      "tag": "r20.10-48005684001-1",
+      "name": "PreMarket.apk",
+      "size": 24423197
+    },
+    {
+      "id": 847596310,
+      "tag": "r20.4-47930640879-1",
+      "name": "PreMarket.apk",
+      "size": 24390429
+    },
+    {
+      "id": 847530535,
+      "tag": "r20.3-47927341297-1",
+      "name": "PreMarket.apk",
+      "size": 24378141
+    },
+    {
+      "id": 847505445,
+      "tag": "r20.1-47925858822-1",
+      "name": "PreMarket.apk",
+      "size": 24382237
+    },
+    {
+      "id": 847470293,
+      "tag": "r20-47923738740-1",
+      "name": "PreMarket.apk",
+      "size": 24369949
+    },
+    {
+      "id": 838900954,
+      "tag": "r19.1-47590209022-1",
+      "name": "PreMarket.apk",
+      "size": 24357661
+    },
+    {
+      "id": 838860892,
+      "tag": "r18-47588798162-1",
+      "name": "PreMarket.apk",
+      "size": 24320797
+    },
+    {
+      "id": 838829046,
+      "tag": "r17-47587681423-1",
+      "name": "PreMarket.apk",
+      "size": 24320797
+    },
+    {
+      "id": 838784563,
+      "tag": "r16-47586285972-1",
+      "name": "PreMarket.apk",
+      "size": 24296221
+    },
+    {
+      "id": 838712834,
+      "tag": "r15-47584312821-1",
+      "name": "PreMarket.apk",
+      "size": 24283933
+    }
+  ],
+  "keepArtifact": {
+    "id": 16146137736,
+    "name": "PreMarket-APK",
+    "size": 21409367,
+    "run": 48012914407
+  },
+  "oldArtifacts": [
+    {
+      "id": 16145321641,
+      "name": "PreMarket-APK",
+      "size": 21408827,
+      "run": 48010047167
+    },
+    {
+      "id": 16142827575,
+      "name": "PreMarket-APK",
+      "size": 21402461,
+      "run": 48005684001
+    },
+    {
+      "id": 16123430763,
+      "name": "PreMarket-APK",
+      "size": 21383757,
+      "run": 47958747677
+    },
+    {
+      "id": 16119951185,
+      "name": "PreMarket-APK",
+      "size": 21372734,
+      "run": 47951694144
+    },
+    {
+      "id": 16119844177,
+      "name": "PreMarket-APK",
+      "size": 21385577,
+      "run": 47956192447
+    },
+    {
+      "id": 16119188886,
+      "name": "PreMarket-APK",
+      "size": 21375261,
+      "run": 47952015889
+    },
+    {
+      "id": 16110860523,
+      "name": "PreMarket-APK",
+      "size": 21370397,
+      "run": 47930640879
+    },
+    {
+      "id": 16108720576,
+      "name": "PreMarket-APK",
+      "size": 21365208,
+      "run": 47925858822
+    },
+    {
+      "id": 16108632748,
+      "name": "PreMarket-APK",
+      "size": 21359340,
+      "run": 47927341297
+    },
+    {
+      "id": 16107572890,
+      "name": "PreMarket-APK",
+      "size": 21368093,
+      "run": 47926745909
+    },
+    {
+      "id": 16106811724,
+      "name": "PreMarket-APK",
+      "size": 21351767,
+      "run": 47923738740
+    },
+    {
+      "id": 15962865408,
+      "name": "PreMarket-APK",
+      "size": 21337269,
+      "run": 47590209022
+    }
+  ]
+}
