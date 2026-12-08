@@ -1,0 +1,35 @@
+name: Verify StockQ rendered public quotes
+on:
+  push:
+    branches: [diagnostic-stockq-asia]
+    paths: ['.github/workflows/diagnostic-stockq-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Install browser test
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Read browser-rendered quote rows
+        run: |
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json
+          with sync_playwright() as p:
+              browser=p.chromium.launch(headless=True)
+              page=browser.new_page(viewport={"width":430,"height":850},is_mobile=True)
+              page.on("pageerror",lambda e: print("PAGE ERROR",str(e),flush=True))
+              page.goto("https://m.stockq.org/asia.php",wait_until="domcontentloaded",timeout=30000)
+              page.wait_for_function("Array.from(document.querySelectorAll('tr.quote-row .quote-value')).some(x=>x.innerText.trim().length>0)",timeout=20000)
+              rows=page.locator("tr.quote-row").evaluate_all("(rows)=>rows.map(r=>Array.from(r.querySelectorAll('td')).map(c=>c.innerText))")
+              for row in rows:
+                  print(json.dumps(row,ensure_ascii=False),flush=True)
+              valid=[r for r in rows if len(r)==3 and r[1].strip() and r[2].strip()!='%']
+              print("Rendered valid",len(valid),"/",len(rows),flush=True)
+              assert len(valid)>=8
+              browser.close()
+          PY
