@@ -849,6 +849,12 @@ bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC)
     ok=ok&&current.value("^SOX").toMap().value("date")=="2026-12-08"&&!usQuoteReady(previous);
     for(auto sym:cfg.value("CORE").toMap().keys())current[sym]=usq;
     ok=ok&&core().value("valid").toBool()&&core().value("weight").toInt()==100;
+    auto staleUS=usq;staleUS["market_ts"]=now().addSecs(-21*60).toSecsSinceEpoch();
+    for(auto sym:cfg.value("CORE").toMap().keys())current[sym]=staleUS;
+    ok=ok&&!usQuoteReady(staleUS)&&!core().value("valid").toBool();
     fixedNow=fixedNow.addSecs(21*60);
-    ok=ok&&!usQuoteReady(usq)&&!core().value("valid").toBool();
+    ok=ok&&usQuoteTarget()=="2026-12-08"&&usQuoteReady(usq)&&!usQuoteReady(staleUS);
+    auto official=usq;official["daily_close"]=true;official.remove("snapshot");official.remove("market_ts");
+    merge("^SOX",official);
+    ok=ok&&current.value("^SOX").toMap().value("daily_close").toBool();
     current.clear();saved.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.13 native parser and session tests":"FAIL R20.13 native parser and session tests");return ok;}
