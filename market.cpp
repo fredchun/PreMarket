@@ -694,7 +694,7 @@ bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC)
     ok=ok&&structural("^N225",oldAsia)!="內部檢查通過";
     fixedNow=QDateTime(QDate(2026,12,8),QTime(6,43),Qt::UTC);
     ok=ok&&asiaQuoteTarget("^N225")=="2026-12-08"&&asiaQuoteTarget("^HSI")=="2026-12-08"&&asiaExpected("^HSI")=="2026-12-07";
-    auto jpNow=QDateTime(QDate(2026,12,8),QTime(15,29),jp).toSecsSinceEpoch();
+    auto jpNow=QDateTime(QDate(2026,12,8),QTime(15,20),jp).toSecsSinceEpoch();
     auto live=QString(R"({"chart":{"result":[{"meta":{"symbol":"^N225","exchangeTimezoneName":"Asia/Tokyo","regularMarketTime":%1,"regularMarketPrice":102},"timestamp":[%2,%3],"indicators":{"quote":[{"close":[101,102]}]}}]}})")
         .arg(jpNow).arg(QDateTime(QDate(2026,12,7),QTime(9,0),jp).toSecsSinceEpoch()).arg(QDateTime(QDate(2026,12,8),QTime(9,0),jp).toSecsSinceEpoch());
     auto liveq=yahooAsiaQuote("^N225",live.toUtf8(),"2026-12-08");
