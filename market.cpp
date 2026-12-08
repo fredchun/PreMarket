@@ -258,7 +258,7 @@ QString Market::auditReport()const{
                  q.value("pct").isValid()?QString::number(q.value("pct").toDouble(),'f',4):"--",
                  unit(s,q),q.value("source").toString()).arg(local,cross);
     }
-    report.prepend(QString("PreMarket R20.5 全部 %1 筆驗證報表｜%2\n內部通過 %3｜外部吻合 %4｜不一致 %5｜待核 %6\n外部吻合不代表交易所認證；休市、定盤與期貨時點不同須另核。").arg(kinds.size()).arg(now().toTimeZone(tw()).toString("yyyy-MM-dd HH:mm:ss")).arg(valid).arg(matched).arg(conflicts).arg(unverified));
+    report.prepend(QString("PreMarket R20.6 全部 %1 筆驗證報表｜%2\n內部通過 %3｜外部吻合 %4｜不一致 %5｜待核 %6\n外部吻合不代表交易所認證；休市、定盤與期貨時點不同須另核。").arg(kinds.size()).arg(now().toTimeZone(tw()).toString("yyyy-MM-dd HH:mm:ss")).arg(valid).arg(matched).arg(conflicts).arg(unverified));
     return report.join('\n');
 }
 void Market::copyAudit()const{if(auto cb=QGuiApplication::clipboard())cb->setText(auditReport());}
@@ -357,7 +357,7 @@ QVariantMap Market::yahooIndexClose(QString s,QByteArray bytes,QString target)co
     if(!d.isValid()||d!=expectedUS(now().toTimeZone(ny())))return {};
     auto t=QDateTime::fromSecsSinceEpoch(meta.value("regularMarketTime").toLongLong(),ny());
     if(!t.isValid()||t>now().addSecs(90))return {};
-    if(s=="AUOTY"){
+    if(s=="AUOTY"||s=="DLELY"){
         // OTC can have its last trade well before the close; only accept a
         // same-session trade after the delayed daily bar has had time to settle.
         if(t.date()!=d||t.time()<QTime(9,30)||t.time()>usEnd(d)||now()<QDateTime(d,usEnd(d),ny()).addSecs(20*60))return {};
@@ -370,7 +370,7 @@ QVariantMap Market::yahooIndexClose(QString s,QByteArray bytes,QString target)co
         auto stamp=QDateTime::fromSecsSinceEpoch(stamps[i].toLongLong(),ny());
         double p=num(prices[i]);if(stamp.isValid()&&stamp.date()<=d&&positive(p))pairs.append({iso(stamp.date()),QString::number(p,'g',16)});
     }
-    auto q=daily(s,pairs,s=="AUOTY"?"Yahoo Finance OTC日收盤":"Yahoo Finance日收盤");
+    auto q=daily(s,pairs,(s=="AUOTY"||s=="DLELY")?"Yahoo Finance OTC日收盤":"Yahoo Finance日收盤");
     auto prev=d.addDays(-1);while(usClosed(prev))prev=prev.addDays(-1);
     if(q.value("date").toString()!=target||q.value("prev_date").toString()!=iso(prev))return {};
     return q;
@@ -460,6 +460,15 @@ void Market::retryStaleIndices(){
     if(target.isEmpty())return;
     const QMap<QString,QString> paths{{"^SOX","phlx-semiconductor"},{"^IXIC","nasdaq-composite"},{"^DJI","us-30"}};
     auto fresh=[this,target](QString s){auto q=current.value(s).toMap();return q.value("date").toString()==target&&q.value("daily_close").toBool();};
+    if(!fresh("DLELY")){
+        enqueue("https://www.investing.com/equities/delta-electronics-adr-historical-data",[this,target,fresh](QByteArray b,QString e,int){
+            if(fresh("DLELY")||!e.isEmpty())return;
+            auto q=daily("DLELY",historyTable(decode(b),"Price"),"Investing GDR OTC日收盤參考");
+            auto prev=day(target).addDays(-1);while(usClosed(prev))prev=prev.addDays(-1);
+            if(q.value("date").toString()==target&&q.value("prev_date").toString()==iso(prev))merge("DLELY",q);
+            else note("DLELY","台達電 GDR 無符合日期報價，可能無成交或來源缺漏");
+        });
+    }
     for(auto s:paths.keys()){
         if(fresh(s))continue;
         enqueue("https://www.investing.com/indices/"+paths.value(s)+"-historical-data",[this,s,target,fresh](QByteArray b,QString e,int){
@@ -499,7 +508,7 @@ QVariantMap Market::core()const{
 }
 QString Market::format(double v,int decimals,bool sign)const{QString t=QLocale(QLocale::English,QLocale::UnitedStates).toString(v,'f',decimals);return sign&&v>=0?"+"+t:t;}
 QString Market::stamp(QVariantMap q)const{auto ts=q.value("market_ts").toLongLong();return ts?QDateTime::fromSecsSinceEpoch(ts,tw()).toString("MM/dd HH:mm"):q.value("date").toString();}
-bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC);bool ok=kinds.size()==72&&kinds.value("AUOTY")=="close"&&kinds.value("CHT")=="close"&&pages().size()==15&&groups().size()==8;auto q=daily("^SOX",csvPairs("observation_date,NASDAQSOX\n2026-11-24,8800\n2026-11-25,9000\n2026-11-26,.\n","NASDAQSOX"),"FRED");ok=ok&&q.value("date")=="2026-11-25"&&q.value("price").toDouble()==9000;auto html=[](QStringList cells){return "<tr><td>"+cells.join("</td><td>")+"</td></tr>";};QString br=html({"11/25","近月倫敦布蘭特原油","ICE","美元/桶","91.40","2.03","2.27"});ok=ok&&commodity("BRENT",br).value("price").toDouble()==91.4&&commodity("BRENT",QString(br).replace("ICE","NYMEX")).isEmpty();QString us="<h1>US-NVDA NVIDIA</h1>"+html({"日期","收盤價","漲跌","漲%","開盤價","最高價","最低價","昨收"})+html({"2026/11/25","101","1","1","100","102","99","100"});ok=ok&&anueUS("NVDA",us).value("price").toDouble()==101&&anueUS("AMD",us).isEmpty();auto twq=snapshot("^TWII",25000,24900,QDateTime(QDate(2026,11,26),QTime(9,20),tw()),"TWSE");ok=ok&&twq.value("price").toDouble()==25000;QString ix=QString(us).replace("US-NVDA NVIDIA","US-SOX");ok=ok&&anueUS("^SOX",ix).value("price").toDouble()==101&&anueUS("^IXIC",ix).isEmpty();auto hist=html({"Date","Open","High","Low","Close","Adj. Close","Change","Volume"})+html({"Nov 25, 2026","90","110","80","101","99","1%","123"})+html({"Nov 24, 2026","90","110","80","100","98","1%","123"});auto histq=daily("DELL",historyTable(hist,"Close"),"StockAnalysis");ok=ok&&histq.value("price").toDouble()==101&&histq.value("previous").toDouble()==100;// Reproduce the Dec 8 Taipei before/after close boundary.
+bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC);bool ok=kinds.size()==73&&kinds.value("DLELY")=="close"&&kinds.value("AUOTY")=="close"&&kinds.value("CHT")=="close"&&pages().size()==15&&groups().size()==8;auto q=daily("^SOX",csvPairs("observation_date,NASDAQSOX\n2026-11-24,8800\n2026-11-25,9000\n2026-11-26,.\n","NASDAQSOX"),"FRED");ok=ok&&q.value("date")=="2026-11-25"&&q.value("price").toDouble()==9000;auto html=[](QStringList cells){return "<tr><td>"+cells.join("</td><td>")+"</td></tr>";};QString br=html({"11/25","近月倫敦布蘭特原油","ICE","美元/桶","91.40","2.03","2.27"});ok=ok&&commodity("BRENT",br).value("price").toDouble()==91.4&&commodity("BRENT",QString(br).replace("ICE","NYMEX")).isEmpty();QString us="<h1>US-NVDA NVIDIA</h1>"+html({"日期","收盤價","漲跌","漲%","開盤價","最高價","最低價","昨收"})+html({"2026/11/25","101","1","1","100","102","99","100"});ok=ok&&anueUS("NVDA",us).value("price").toDouble()==101&&anueUS("AMD",us).isEmpty();auto twq=snapshot("^TWII",25000,24900,QDateTime(QDate(2026,11,26),QTime(9,20),tw()),"TWSE");ok=ok&&twq.value("price").toDouble()==25000;QString ix=QString(us).replace("US-NVDA NVIDIA","US-SOX");ok=ok&&anueUS("^SOX",ix).value("price").toDouble()==101&&anueUS("^IXIC",ix).isEmpty();auto hist=html({"Date","Open","High","Low","Close","Adj. Close","Change","Volume"})+html({"Nov 25, 2026","90","110","80","101","99","1%","123"})+html({"Nov 24, 2026","90","110","80","100","98","1%","123"});auto histq=daily("DELL",historyTable(hist,"Close"),"StockAnalysis");ok=ok&&histq.value("price").toDouble()==101&&histq.value("previous").toDouble()==100;// Reproduce the Dec 8 Taipei before/after close boundary.
     fixedNow=QDateTime(QDate(2026,12,7),QTime(20,52),Qt::UTC);
     ok=ok&&expectedUS(now().toTimeZone(ny()))==QDate(2026,12,4);
     fixedNow=QDateTime(QDate(2026,12,7),QTime(21,11),Qt::UTC);
@@ -537,4 +546,4 @@ bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC)
     ok=ok&&yahooIndexClose("CHT",QString(fixture).replace("^SOX","CHT").toUtf8(),"2026-12-07").value("date")=="2026-12-07";
     fixedNow=QDateTime(QDate(2026,12,7),QTime(21,5),Qt::UTC);
     ok=ok&&yahooIndexClose("AUOTY",otcFixture.toUtf8(),"2026-12-07").isEmpty();
-    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.5 native parser and session tests":"FAIL R20.5 native parser and session tests");return ok;}
+    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.6 native parser and session tests":"FAIL R20.6 native parser and session tests");return ok;}
