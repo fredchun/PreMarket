@@ -94,4 +94,4 @@ jobs:
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "r20.11-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" dist/PreMarket.apk --target "$GITHUB_SHA" --title "PreMarket R20.11 Android" --notes 'R20.11 StockQ rendered mobile DOM via Android native WebView, Yahoo missing-only; US providers unchanged. ARM64. Temporary signing is allowed when no permanent secrets are configured; a different signing key requires uninstalling the old app before installing. See build log for signature details.'
+        run: gh release create "r20.12-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" dist/PreMarket.apk --target "$GITHUB_SHA" --title "PreMarket R20.12 Android" --notes 'R20.12 Remove KOSDAQ only; retain R20.11 StockQ WebView and all other providers. ARM64. Temporary signing is allowed when no permanent secrets are configured; a different signing key requires uninstalling the old app before installing. See build log for signature details.'

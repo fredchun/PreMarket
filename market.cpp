@@ -436,7 +436,7 @@ QVariantMap Market::yahooIndexClose(QString s,QByteArray bytes,QString target)co
 static QPair<QByteArray,QTime> asiaSession(const QString &s){
     if(s=="^TWII")return {"Asia/Taipei",QTime(13,30)};
     if(s=="^N225")return {"Asia/Tokyo",QTime(15,30)};
-    if(s=="^KS11"||s=="^KQ11")return {"Asia/Seoul",QTime(15,30)};
+    if(s=="^KS11")return {"Asia/Seoul",QTime(15,30)};
     if(s=="^HSI"||s=="^HSCE")return {"Asia/Hong_Kong",QTime(16,0)};
     if(s=="000001.SS"||s=="399001.SZ")return {"Asia/Shanghai",QTime(15,0)};
     if(s=="^STI")return {"Asia/Singapore",QTime(17,0)};
@@ -545,7 +545,7 @@ bool Market::asiaQuoteReady(QString s)const{
     return !q.isEmpty()&&!q.contains("error")&&q.value("date").toString()==asiaQuoteTarget(s);
 }
 void Market::parseStockQAsia(QString html){
-    const QMap<QString,QString> names{{"澳洲","^AXJO"},{"澳洲股市","^AXJO"},{"日經225","^N225"},{"韓國","^KS11"},{"KOSDAQ","^KQ11"},{"韓國KOSDAQ","^KQ11"},{"上海綜合","000001.SS"},{"深證成指","399001.SZ"},{"香港恆生","^HSI"},{"香港恒生","^HSI"},{"香港國企","^HSCE"},{"新加坡","^STI"}};
+    const QMap<QString,QString> names{{"澳洲","^AXJO"},{"澳洲股市","^AXJO"},{"日經225","^N225"},{"韓國","^KS11"},{"上海綜合","000001.SS"},{"深證成指","399001.SZ"},{"香港恆生","^HSI"},{"香港恒生","^HSI"},{"香港國企","^HSCE"},{"新加坡","^STI"}};
     const QRegularExpression mobileName(R"(^(.+?)(\d{1,2}[:/]\d{2})$)");
     const QRegularExpression mobileChange(R"(^([+-]?\d[\d,.]*)%([+-]?\d[\d,.]*)$)");
     for(auto row:htmlRows(html)){
@@ -603,7 +603,6 @@ void Market::startStockQBrowser(){
 }
 void Market::stockQAsiaPrimary(int attempt){
     const QStringList urls{"https://m.stockq.org/asia.php","https://m.stockq.org/asia.php?layout=legacy","https://www.stockq.org/market/asia.php"};
-    // KOSDAQ is not present in the StockQ Asia table; leave it for Yahoo.
     bool missingStockQ=false;
     for(auto s:QStringList{"^N225","^KS11","^HSI","^HSCE","000001.SS","399001.SZ","^STI","^AXJO"})
         if(!asiaQuoteReady(s))missingStockQ=true;
@@ -701,7 +700,7 @@ QVariantMap Market::core()const{
 }
 QString Market::format(double v,int decimals,bool sign)const{QString t=QLocale(QLocale::English,QLocale::UnitedStates).toString(v,'f',decimals);return sign&&v>=0?"+"+t:t;}
 QString Market::stamp(QVariantMap q)const{auto ts=q.value("market_ts").toLongLong();return ts?QDateTime::fromSecsSinceEpoch(ts,tw()).toString("MM/dd HH:mm"):q.value("date").toString();}
-bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC);bool ok=kinds.size()==73&&kinds.value("DLELY")=="close"&&kinds.value("AUOTY")=="close"&&kinds.value("CHT")=="close"&&pages().size()==15&&groups().size()==8;auto q=daily("^SOX",csvPairs("observation_date,NASDAQSOX\n2026-11-24,8800\n2026-11-25,9000\n2026-11-26,.\n","NASDAQSOX"),"FRED");ok=ok&&q.value("date")=="2026-11-25"&&q.value("price").toDouble()==9000;auto html=[](QStringList cells){return "<tr><td>"+cells.join("</td><td>")+"</td></tr>";};QString br=html({"11/25","近月倫敦布蘭特原油","ICE","美元/桶","91.40","2.03","2.27"});ok=ok&&commodity("BRENT",br).value("price").toDouble()==91.4&&commodity("BRENT",QString(br).replace("ICE","NYMEX")).isEmpty();QString us="<h1>US-NVDA NVIDIA</h1>"+html({"日期","收盤價","漲跌","漲%","開盤價","最高價","最低價","昨收"})+html({"2026/11/25","101","1","1","100","102","99","100"});ok=ok&&anueUS("NVDA",us).value("price").toDouble()==101&&anueUS("AMD",us).isEmpty();auto twq=snapshot("^TWII",25000,24900,QDateTime(QDate(2026,11,26),QTime(9,20),tw()),"TWSE");ok=ok&&twq.value("price").toDouble()==25000;QString ix=QString(us).replace("US-NVDA NVIDIA","US-SOX");ok=ok&&anueUS("^SOX",ix).value("price").toDouble()==101&&anueUS("^IXIC",ix).isEmpty();auto hist=html({"Date","Open","High","Low","Close","Adj. Close","Change","Volume"})+html({"Nov 25, 2026","90","110","80","101","99","1%","123"})+html({"Nov 24, 2026","90","110","80","100","98","1%","123"});auto histq=daily("DELL",historyTable(hist,"Close"),"StockAnalysis");ok=ok&&histq.value("price").toDouble()==101&&histq.value("previous").toDouble()==100;// Reproduce the Dec 8 Taipei before/after close boundary.
+bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC);bool ok=kinds.size()==72&&!kinds.contains("^KQ11")&&kinds.contains("^KS11")&&kinds.value("DLELY")=="close"&&kinds.value("AUOTY")=="close"&&kinds.value("CHT")=="close"&&pages().size()==15&&groups().size()==8;auto q=daily("^SOX",csvPairs("observation_date,NASDAQSOX\n2026-11-24,8800\n2026-11-25,9000\n2026-11-26,.\n","NASDAQSOX"),"FRED");ok=ok&&q.value("date")=="2026-11-25"&&q.value("price").toDouble()==9000;auto html=[](QStringList cells){return "<tr><td>"+cells.join("</td><td>")+"</td></tr>";};QString br=html({"11/25","近月倫敦布蘭特原油","ICE","美元/桶","91.40","2.03","2.27"});ok=ok&&commodity("BRENT",br).value("price").toDouble()==91.4&&commodity("BRENT",QString(br).replace("ICE","NYMEX")).isEmpty();QString us="<h1>US-NVDA NVIDIA</h1>"+html({"日期","收盤價","漲跌","漲%","開盤價","最高價","最低價","昨收"})+html({"2026/11/25","101","1","1","100","102","99","100"});ok=ok&&anueUS("NVDA",us).value("price").toDouble()==101&&anueUS("AMD",us).isEmpty();auto twq=snapshot("^TWII",25000,24900,QDateTime(QDate(2026,11,26),QTime(9,20),tw()),"TWSE");ok=ok&&twq.value("price").toDouble()==25000;QString ix=QString(us).replace("US-NVDA NVIDIA","US-SOX");ok=ok&&anueUS("^SOX",ix).value("price").toDouble()==101&&anueUS("^IXIC",ix).isEmpty();auto hist=html({"Date","Open","High","Low","Close","Adj. Close","Change","Volume"})+html({"Nov 25, 2026","90","110","80","101","99","1%","123"})+html({"Nov 24, 2026","90","110","80","100","98","1%","123"});auto histq=daily("DELL",historyTable(hist,"Close"),"StockAnalysis");ok=ok&&histq.value("price").toDouble()==101&&histq.value("previous").toDouble()==100;// Reproduce the Dec 8 Taipei before/after close boundary.
     fixedNow=QDateTime(QDate(2026,12,7),QTime(20,52),Qt::UTC);
     ok=ok&&expectedUS(now().toTimeZone(ny()))==QDate(2026,12,4);
     fixedNow=QDateTime(QDate(2026,12,7),QTime(21,11),Qt::UTC);
@@ -775,4 +774,4 @@ bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC)
     parseStockQAsia(html({"香港恆生 14:36","22,600","+0.90% +200"}));
     ok=ok&&current.value("^HSI").toMap().value("price").toDouble()==22500;
     saved.clear();
-    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.11 native parser and session tests":"FAIL R20.11 native parser and session tests");return ok;}
+    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.12 native parser and session tests":"FAIL R20.12 native parser and session tests");return ok;}
