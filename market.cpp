@@ -65,36 +65,36 @@ void Market::anueFallback(){auto todo=missing();struct Feed{QString url,mode;QSt
 void Market::commodityFallback(){auto map=cfg.value("COMMODITY_FEEDS").toMap();QMap<QString,QStringList> urls;for(auto s:missing())if(map.contains(s))urls[map[s].toList().value(0).toString()]<<s;for(auto it=urls.begin();it!=urls.end();++it){auto syms=it.value();enqueue(it.key(),[this,syms](QByteArray b,QString e,int){for(auto s:syms){auto q=e.isEmpty()?commodity(s,decode(b)):QVariantMap{};if(q.isEmpty())note(s+" 鉅亨",e.isEmpty()?"無有效期貨收盤":e);else if(!current.contains(s))merge(s,q);}});}}
 
 void Market::indexBackup(){
+    const QString target=iso(expectedUS(now().toTimeZone(ny())));
     const QMap<QString,QString> codes{{"^DJI","INDU"},{"^GSPC","SPX"},{"^IXIC","NASDAQ"},{"^SOX","SOX"}};
+    auto fresh=[this,target](QString s){auto q=current.value(s).toMap();return !target.isEmpty()&&q.value("date").toString()==target&&q.value("daily_close").toBool();};
     for(auto it=codes.cbegin();it!=codes.cend();++it){
         const QString s=it.key(),code=it.value();
-        if(current.contains(s))continue;
-        enqueue("https://www.cnyes.com/global/astock/pricechart.aspx?area=US&code="+enc(code),[this,s,code](QByteArray b,QString e,int){
-            auto q=e.isEmpty()?anueUS(s,decode(b)):QVariantMap{};
-            if(!q.isEmpty()&&!current.contains(s)){merge(s,q);return;}
-            note(s+" 鉅亨指數",e.isEmpty()?"無完整日期收盤欄位":e);
-            const QString sq=code=="NASDAQ"?"CCMP":code;
-            enqueue("https://www.stockq.org/index/"+sq+".php",[this,s](QByteArray b,QString e,int){
-                Pairs pairs;
-                if(e.isEmpty()){
-                    bool table=false;
-                    for(auto row:htmlRows(decode(b))){
-                        for(auto &cell:row)cell=clean(cell);
-                        if(row.size()==6&&row[0].toLower()=="date"&&row[1].toLower()=="index"&&row[2].toLower()=="change%"&&row[3].toLower()=="date"&&row[4].toLower()=="index"&&row[5].toLower()=="change%"){table=true;continue;}
-                        if(!table)continue;
-                        if(row.size()!=6||!day(row[0]).isValid()){table=false;continue;}
-                        for(int i:{0,3})if(day(row[i]).isValid()&&positive(num(row[i+1])))pairs.append({row[i],row[i+1]});
-                    }
+        if(fresh(s))continue;
+        const QString sq=code=="NASDAQ"?"CCMP":code;
+        enqueue("https://www.stockq.org/index/"+sq+".php",[this,s,code,fresh](QByteArray b,QString e,int){
+            Pairs pairs;
+            if(e.isEmpty()){
+                bool table=false;
+                for(auto row:htmlRows(decode(b))){
+                    for(auto &cell:row)cell=clean(cell);
+                    if(row.size()==6&&row[0].toLower()=="date"&&row[1].toLower()=="index"&&row[2].toLower()=="change%"&&row[3].toLower()=="date"&&row[4].toLower()=="index"&&row[5].toLower()=="change%"){table=true;continue;}
+                    if(!table)continue;
+                    if(row.size()!=6||!day(row[0]).isValid()){table=false;continue;}
+                    for(int i:{0,3})if(day(row[i]).isValid()&&positive(num(row[i+1])))pairs.append({row[i],row[i+1]});
                 }
-                auto q=daily(s,pairs,"StockQ日線參考");
-                if(!q.isEmpty()&&!current.contains(s)){merge(s,q);return;}
-                note(s+" StockQ",e.isEmpty()?"無完整歷史收盤價":e);
-            });
+            }
+            auto q=daily(s,pairs,"StockQ日線參考");
+            if(!q.isEmpty())merge(s,q);
+            if(fresh(s))return;
+            // Anue is the final US cash-index source, not the first fallback.
+            enqueue("https://www.cnyes.com/global/astock/pricechart.aspx?area=US&code="+enc(code),[this,s](QByteArray b,QString e,int){
+                auto q=e.isEmpty()?anueUS(s,decode(b)):QVariantMap{};
+                if(!q.isEmpty())merge(s,q);else note(s+" 鉅亨指數","無完整日期收盤欄位");
+            },true);
         });
     }
 }
-
-
 Market::Pairs Market::historyTable(QString html,QString valueName){
     Pairs out; int di=-1,vi=-1;
     for(auto row:htmlRows(html)){
@@ -117,8 +117,8 @@ static QString stockAnalysisHistory(QString s){
     if(s=="AUOTY"||s=="DLELY")return "https://stockanalysis.com/quote/otc/"+s+"/history/";
     return "https://stockanalysis.com/stocks/"+s.toLower()+"/history/";
 }
-QVariantMap Market::stockAnalysisDR(QString s,QString html,QString target)const{
-    if(!isTaiwanDR(s)||target.isEmpty())return {};
+QVariantMap Market::stockAnalysisClose(QString s,QString html,QString target)const{
+    if(kinds.value(s)!="close"||s.startsWith('^')||target.isEmpty())return {};
     auto d=day(target);if(!d.isValid()||d!=expectedUS(now().toTimeZone(ny())))return {};
     // The page heading may be a company name (e.g. TSMC); use the ticker
     // in the document title or market label rather than assuming h1 is ticker.
@@ -131,13 +131,13 @@ QVariantMap Market::stockAnalysisDR(QString s,QString html,QString target)const{
     if(q.value("date").toString()!=target||q.value("prev_date").toString()!=iso(prev))return {};
     return q;
 }
-void Market::stockAnalysisPrimaryDR(){
+void Market::stockAnalysisPrimaryStocks(){
     const QString target=iso(expectedUS(now().toTimeZone(ny())));
     if(target.isEmpty())return;
     for(auto s:kinds.keys()){
-        if(!isTaiwanDR(s))continue;
+        if(kinds.value(s)!="close"||s.startsWith('^'))continue;
         enqueue(stockAnalysisHistory(s),[this,s,target](QByteArray b,QString e,int){
-            auto q=e.isEmpty()?stockAnalysisDR(s,decode(b),target):QVariantMap{};
+            auto q=e.isEmpty()?stockAnalysisClose(s,decode(b),target):QVariantMap{};
             if(!q.isEmpty())merge(s,q);else note(s+" StockAnalysis","未取得符合日期的收盤，轉 Yahoo");
         });
     }
@@ -152,10 +152,6 @@ void Market::lastChance(){
             else if(!current.contains(s))note(s+" "+source,e.isEmpty()?"無有效歷史收盤欄位":e);
         });
     };
-    for(auto s:missing()){
-        if(kinds.value(s)=="close"&&!s.startsWith('^')&&!isTaiwanDR(s))
-            addDaily(s,stockAnalysisHistory(s),"Close","StockAnalysis日收盤");
-    }
     const QMap<QString,QString> ix{{"^SOX","SOX"},{"^GSPC","SPX"},{"^IXIC","COMP"},{"^DJI","DJI"}};
     for(auto it=ix.cbegin();it!=ix.cend();++it){
         auto s=it.key();if(current.contains(s))continue;
@@ -316,7 +312,7 @@ QString Market::auditReport()const{
                  q.value("pct").isValid()?QString::number(q.value("pct").toDouble(),'f',4):"--",
                  unit(s,q),q.value("source").toString()).arg(local,cross);
     }
-    report.prepend(QString("PreMarket R20.7 全部 %1 筆驗證報表｜%2\n內部通過 %3｜外部吻合 %4｜不一致 %5｜待核 %6\n外部驗證：%7。外部吻合不代表交易所認證；休市、定盤與期貨時點不同須另核。").arg(kinds.size()).arg(now().toTimeZone(tw()).toString("yyyy-MM-dd HH:mm:ss")).arg(valid).arg(matched).arg(conflicts).arg(unverified).arg(auditing?"進行中":auditResults.isEmpty()?"尚無交叉驗證結果":"已有交叉驗證結果"));
+    report.prepend(QString("PreMarket R20.8 全部 %1 筆驗證報表｜%2\n內部通過 %3｜外部吻合 %4｜不一致 %5｜待核 %6\n外部驗證：%7。外部吻合不代表交易所認證；休市、定盤與期貨時點不同須另核。").arg(kinds.size()).arg(now().toTimeZone(tw()).toString("yyyy-MM-dd HH:mm:ss")).arg(valid).arg(matched).arg(conflicts).arg(unverified).arg(auditing?"進行中":auditResults.isEmpty()?"尚無交叉驗證結果":"已有交叉驗證結果"));
     return report.join('\n');
 }
 void Market::copyAudit()const{if(auto cb=QGuiApplication::clipboard())cb->setText(auditReport());}
@@ -376,7 +372,6 @@ void Market::refreshStaleUS(){
     const QString target=iso(expectedUS(now().toTimeZone(ny())));
     if(target.isEmpty())return;
     const QMap<QString,QString> ix{{"^SOX","SOX"},{"^GSPC","SPX"},{"^IXIC","COMP"},{"^DJI","DJI"}};
-    const QMap<QString,QString> anue{{"^SOX","SOX"},{"^GSPC","SPX"},{"^IXIC","NASDAQ"},{"^DJI","INDU"}};
     auto accept=[this,target](QString s,QVariantMap q){
         if(!q.isEmpty()&&q.value("date").toString()==target&&q.value("daily_close").toBool())merge(s,q);
     };
@@ -384,14 +379,7 @@ void Market::refreshStaleUS(){
         if(kinds.value(s)!="close")continue;
         auto q=current.value(s).toMap();
         if(q.value("date").toString()==target&&q.value("daily_close").toBool())continue;
-        if(isTaiwanDR(s))continue;
-        if(!s.startsWith('^')){
-            enqueue(stockAnalysisHistory(s),[this,s,target,accept](QByteArray b,QString e,int){
-                auto q=e.isEmpty()?daily(s,historyTable(decode(b),"Close"),"StockAnalysis日收盤"):QVariantMap{};
-                accept(s,q);
-                if(current.value(s).toMap().value("date").toString()!=target)note(s+" 收盤待更新","應為 "+target);
-            });
-        }else if(ix.contains(s)){
+        if(ix.contains(s)){
             auto end=now().toTimeZone(ny()).date();
             enqueue("https://api.nasdaq.com/api/quote/"+ix.value(s)+"/historical?assetclass=index&fromdate="+iso(end.addDays(-15))+"&todate="+iso(end)+"&limit=20",[this,s,target,accept](QByteArray b,QString e,int){
                 Pairs pairs;
@@ -400,7 +388,6 @@ void Market::refreshStaleUS(){
                 }
                 accept(s,daily(s,pairs,"Nasdaq歷史收盤"));
             });
-            enqueue("https://www.cnyes.com/global/astock/pricechart.aspx?area=US&code="+enc(anue.value(s)),[this,s,accept](QByteArray b,QString e,int){if(e.isEmpty())accept(s,anueUS(s,decode(b)));},true);
             if(s=="^GSPC")enqueue("https://www.investing.com/indices/us-spx-500-historical-data",[this,s,accept](QByteArray b,QString e,int){if(e.isEmpty())accept(s,daily(s,historyTable(decode(b),"Price"),"Investing標普500收盤參考"));});
         }
     }
@@ -497,11 +484,11 @@ void Market::yahooAsia(){
         });
     }
 }
-void Market::yahooPrimary(bool drOnly){
+void Market::yahooPrimary(bool stocksOnly){
     const QString target=iso(expectedUS(now().toTimeZone(ny())));
     if(target.isEmpty())return;
     for(auto s:kinds.keys()){
-        if(kinds.value(s)!="close"||isTaiwanDR(s)!=drOnly||current.contains(s))continue;
+        if(kinds.value(s)!="close"||(!s.startsWith('^'))!=stocksOnly||current.contains(s))continue;
         auto suffix="/v8/finance/chart/"+enc(s)+"?range=10d&interval=1d";
         enqueue("https://query1.finance.yahoo.com"+suffix,[this,s,target,suffix](QByteArray b,QString e,int code){
             auto q=e.isEmpty()?yahooIndexClose(s,b,target):QVariantMap{};
@@ -549,8 +536,8 @@ void Market::retryStaleIndices(){
         });
     }
 }
-void Market::refresh(){if(active)return;auditResults.clear();active=true;done=false;stage=0;usBlocked=false;cboeAttempts=0;notes.clear();current.clear();message="更新中｜全部行情";emit changed();stockAnalysisPrimaryDR();yahooPrimary(false);yahooAsia();pump();}
-void Market::advance(){++stage;if(stage==1)yahooPrimary(true);else if(stage==2){fred(missing());frank();twse();special();usStocks();}else if(stage==3)cboeNext();else if(stage==4)anueFallback();else if(stage==5)commodityFallback();else if(stage==6)indexBackup();else if(stage==7)lastChance();else if(stage==8)refreshStaleUS();else if(stage==9)retryStaleIndices();else {finish();return;}pump();}
+void Market::refresh(){if(active)return;auditResults.clear();active=true;done=false;stage=0;usBlocked=false;cboeAttempts=0;notes.clear();current.clear();message="更新中｜全部行情";emit changed();stockAnalysisPrimaryStocks();yahooPrimary(false);yahooAsia();pump();}
+void Market::advance(){++stage;if(stage==1)yahooPrimary(true);else if(stage==2){fred(missing());frank();twse();special();}else if(stage==3)cboeNext();else if(stage==4)anueFallback();else if(stage==5)commodityFallback();else if(stage==6)lastChance();else if(stage==7)refreshStaleUS();else if(stage==8)retryStaleIndices();else if(stage==9){indexBackup();usStocks();}else {finish();return;}pump();}
 void Market::finish(){int ok=current.size();for(auto s:missing()){QVariantMap q{{"symbol",s},{"error","來源無有效行情"}};current[s]=q;if(!saved.contains(s))saved[s]=q;}active=false;done=true;message=now().toTimeZone(tw()).toString("MM/dd HH:mm")+QString("｜%1/%2｜缺 %3").arg(ok).arg(kinds.size()).arg(kinds.size()-ok);int stale=0;auto target=iso(expectedUS(now().toTimeZone(ny())));for(auto s:kinds.keys()){auto q=current.value(s).toMap();if(kinds.value(s)=="close"&&!q.contains("error")&&(target.isEmpty()||q.value("date").toString()!=target||!q.value("daily_close").toBool()))++stale;}int asiaPending=0;for(auto s:kinds.keys()){auto expected=asiaExpected(s);auto q=current.value(s).toMap();if(!expected.isEmpty()&&!q.contains("error")&&q.value("date").toString()<expected)++asiaPending;}message+=QString("｜美股待核 %1｜亞股待核 %2").arg(stale).arg(asiaPending);QMap<QString,int> count;for(auto v:current){auto q=v.toMap();if(!q.contains("error"))++count[q.value("source").toString()];}QStringList summary;for(auto i=count.begin();i!=count.end();++i)summary<<i.key()+QString::number(i.value());QStringList absent;for(auto s:current.keys())if(current.value(s).toMap().contains("error"))absent<<s;notes.prepend(message+"\n"+summary.join("｜")+"\n缺漏代號："+absent.join("、"));emit changed();}
 QVariantMap Market::core()const{
     auto weights=cfg.value("CORE").toMap();const QString date=iso(expectedUS(now().toTimeZone(ny())));
@@ -610,10 +597,11 @@ bool Market::selfTest(){fixedNow=QDateTime(QDate(2026,11,26),QTime(2,0),Qt::UTC)
         html({"Dec 7, 2026","340","350","330","340.8","340.8","-4.91%","123"})+
         html({"Dec 4, 2026","350","360","340","358.41","358.41","1%","123"});
     ok=ok&&isTaiwanDR("TSM")&&isTaiwanDR("DLELY")&&!isTaiwanDR("HIMX")&&!isTaiwanDR("NVDA");
-    ok=ok&&stockAnalysisDR("TSM",drFixture,"2026-12-07").value("price").toDouble()==340.8;
-    ok=ok&&stockAnalysisDR("UMC",drFixture,"2026-12-07").isEmpty()&&stockAnalysisDR("TSM",drFixture,"2026-12-04").isEmpty();
+    ok=ok&&stockAnalysisClose("TSM",drFixture,"2026-12-07").value("price").toDouble()==340.8;
+    ok=ok&&stockAnalysisClose("UMC",drFixture,"2026-12-07").isEmpty()&&stockAnalysisClose("TSM",drFixture,"2026-12-04").isEmpty();
+    ok=ok&&stockAnalysisClose("NVDA",QString(drFixture).replace("(TSM)","(NVDA)"),"2026-12-07").value("price").toDouble()==340.8&&stockAnalysisClose("^SOX",drFixture,"2026-12-07").isEmpty();
     auto oldAsia=QVariantMap{{"symbol","^N225"},{"price",101.0},{"previous",100.0},{"change",1.0},{"pct",1.0},{"date","2026-12-07"},{"prev_date","2026-12-04"},{"source","測試日收盤"}};
     ok=ok&&structural("^N225",oldAsia)=="內部檢查通過";
     oldAsia["date"]="2026-12-04";oldAsia["prev_date"]="2026-12-03";
     ok=ok&&structural("^N225",oldAsia)!="內部檢查通過";
-    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.7 native parser and session tests":"FAIL R20.7 native parser and session tests");return ok;}
+    current.clear();done=false;fixedNow={};qInfo()<< (ok?"PASS R20.8 native parser and session tests":"FAIL R20.8 native parser and session tests");return ok;}

@@ -31,3 +31,5 @@ R20.5：新增友達 AUOTY（美國 OTC，延遲行情）及中華電信 CHT，7
 R20.6：分類改為台灣海外存託憑證 ADR／GDR，新增台達電 DLELY（144A OTC，公開價格可能缺漏），奇景移至半導體。共73個唯一代號，DLELY 無有效報價時明示待核；Yahoo 優先、Investing 歷史資料備援。未確認即時行情可用性；不改簽章。
 
 R20.7：台灣 ADR/GDR 先 StockAnalysis 歷史收盤（OTC 使用 OTC 路徑），再 Yahoo，最後鉅亨；已取得有效 DR 不重複查詢，其他美股與亞洲取價流程不改。驗證報表採各市場已完成的收盤／定盤日，VIX 按美股交易日，期貨等僅檢查最低日期門檻，不聲稱已驗證結算。外部驗證狀態明示。保留73項、UI及簽章流程。特殊休市仍待核；DLELY 報價可用性未確認。
+
+R20.8：所有美股個股及台灣 ADR/GDR 統一 StockAnalysis → Yahoo → 鉅亨最後備援；DLELY 另保留原 Investing 補查。美股指數 Yahoo 優先，其餘 FRED/Cboe/Nasdaq/Investing/StockQ 等先於鉅亨。維持原亞洲、匯率、期貨等取得路徑、73 項、UI 及簽章流程。驗證模組維持 R20.7。新增一般美股 StockAnalysis 日期及代號解析測試。
