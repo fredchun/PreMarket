@@ -40,7 +40,7 @@ ApplicationWindow {
         for(let r of quotesOnly){
             let q=market.roundQuotes[r.row[1]]
             let expected=market.asiaQuoteTarget(r.row[1])
-            if(q&&!q.error&&q.date&&(r.kind!=="close"||(q.daily_close&&q.date===core.date))&&(!expected||q.date>=expected))n++
+            if(q&&!q.error&&q.date&&(r.kind!=="close"||market.usQuoteReady(q))&&(!expected||q.date>=expected))n++
         }
         return n
     }
@@ -72,9 +72,9 @@ ApplicationWindow {
         Rectangle {Layout.fillWidth:true;Layout.preferredHeight:Math.max(40,win.base+14);color:"#213d6a";radius:4
             Text {anchors.fill:parent;anchors.margins:5;verticalAlignment:Text.AlignVCenter;text:"全球行情｜"+win.quotesOnly.length+" 項";color:"white";font.bold:true;font.pixelSize:win.base}
         }
-        Text {Layout.fillWidth:true;text:"美股收盤日｜"+(win.core.date||"待更新");color:"#bdcce3";font.pixelSize:win.small}
+        Text {Layout.fillWidth:true;text:(win.core.trading?"美股盤中｜":"美股交易日｜")+(win.core.date||"待更新");color:"#bdcce3";font.pixelSize:win.small}
         Rectangle {Layout.fillWidth:true;Layout.preferredHeight:Math.max(33,win.small+15);color:"#15233b";radius:4
-            Text {anchors.fill:parent;anchors.margins:3;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;fontSizeMode:Text.HorizontalFit;minimumPixelSize:13;text:win.core.valid?"核心 "+win.core.direction+"  "+market.format(win.core.score,2,true)+"%｜"+win.core.weight+"% 權重":(market.busy?"核心資料更新中":("核心收盤待核｜"+(win.core.date||"交易日曆待更新")+"｜"+win.core.weight+"%"));color:win.core.valid?(win.core.score>0?"#f5a4a9":win.core.score<0?"#22dc83":"#ffd269"):"#a7b7d0";font.bold:true;font.pixelSize:win.small}
+            Text {anchors.fill:parent;anchors.margins:3;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;fontSizeMode:Text.HorizontalFit;minimumPixelSize:13;text:win.core.valid?"核心 "+win.core.direction+"  "+market.format(win.core.score,2,true)+"%｜"+win.core.weight+"% 權重":(market.busy?"核心資料更新中":("核心行情待核｜"+(win.core.date||"交易日曆待更新")+"｜"+win.core.weight+"%"));color:win.core.valid?(win.core.score>0?"#f5a4a9":win.core.score<0?"#22dc83":"#ffd269"):"#a7b7d0";font.bold:true;font.pixelSize:win.small}
         }
 
         Rectangle {Layout.fillWidth:true;Layout.preferredHeight:Math.max(30,win.small+12);color:"#213c68"
@@ -96,7 +96,7 @@ ApplicationWindow {
                 property bool asiaPending:valid&&asiaTarget!==""&&q.date<asiaTarget
                 property int digits:sym.endsWith("=X")?4:sym==="HG=F"?3:2
                 property color trend:valid?(q.pct>0?"#f5a4a9":q.pct<0?"#22dc83":"#f3f5fb"):"#a7b7d0"
-                property string shortDate:valid?(modelData.kind==="close"?q.date.slice(5)+(win.core.date&&q.date!==win.core.date?" 舊":"")+(q.snapshot?" 參考":""):(q.market_ts?market.stamp(q)+(q.reference?" 報價":""):q.date.slice(5)+(q.reference?" 參考":q.daily_close?" 收盤":" 日線"))+(asiaPending?" 待核":"")):""
+                property string shortDate:valid?(modelData.kind==="close"?(q.market_ts?market.stamp(q)+" 報價":q.date.slice(5)+" 收盤")+(market.usQuoteReady(q)?"":" 待核"):(q.market_ts?market.stamp(q)+(q.reference?" 報價":""):q.date.slice(5)+(q.reference?" 參考":q.daily_close?" 收盤":" 日線"))+(asiaPending?" 待核":"")):""
                 Text {visible:rowItem.modelData.header;anchors.fill:parent;anchors.leftMargin:9;verticalAlignment:Text.AlignVCenter;text:rowItem.modelData.header?rowItem.modelData.row[0]+"  ("+rowItem.modelData.count+")":"";color:"#ffd269";font.bold:true;font.pixelSize:win.small+3;elide:Text.ElideRight}
                 RowLayout {visible:!rowItem.modelData.header;anchors.fill:parent;anchors.margins:5;spacing:6
                     Column {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:2
