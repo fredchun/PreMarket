@@ -39,7 +39,7 @@ ApplicationWindow {
         let n=0
         for(let r of quotesOnly){
             let q=market.roundQuotes[r.row[1]]
-            let expected=market.asiaExpected(r.row[1])
+            let expected=market.asiaQuoteTarget(r.row[1])
             if(q&&!q.error&&q.date&&(r.kind!=="close"||(q.daily_close&&q.date===core.date))&&(!expected||q.date>=expected))n++
         }
         return n
@@ -92,11 +92,11 @@ ApplicationWindow {
                 property var q:market.quotes[sym]||({})
                 property var fresh:market.roundQuotes[sym]||({})
                 property bool valid:!!q.date&&!q.error
-                property string asiaTarget:market.asiaExpected(sym)
+                property string asiaTarget:market.asiaQuoteTarget(sym)
                 property bool asiaPending:valid&&asiaTarget!==""&&q.date<asiaTarget
                 property int digits:sym.endsWith("=X")?4:sym==="HG=F"?3:2
                 property color trend:valid?(q.pct>0?"#f5a4a9":q.pct<0?"#22dc83":"#f3f5fb"):"#a7b7d0"
-                property string shortDate:valid?(modelData.kind==="close"?q.date.slice(5)+(win.core.date&&q.date!==win.core.date?" 舊":"")+(q.snapshot?" 參考":""):(q.market_ts?market.stamp(q):q.date.slice(5)+(q.reference?" 參考":q.daily_close?" 收盤":" 日線"))+(asiaPending?" 待核":"")):""
+                property string shortDate:valid?(modelData.kind==="close"?q.date.slice(5)+(win.core.date&&q.date!==win.core.date?" 舊":"")+(q.snapshot?" 參考":""):(q.market_ts?market.stamp(q)+(q.reference?" 報價":""):q.date.slice(5)+(q.reference?" 參考":q.daily_close?" 收盤":" 日線"))+(asiaPending?" 待核":"")):""
                 Text {visible:rowItem.modelData.header;anchors.fill:parent;anchors.leftMargin:9;verticalAlignment:Text.AlignVCenter;text:rowItem.modelData.header?rowItem.modelData.row[0]+"  ("+rowItem.modelData.count+")":"";color:"#ffd269";font.bold:true;font.pixelSize:win.small+3;elide:Text.ElideRight}
                 RowLayout {visible:!rowItem.modelData.header;anchors.fill:parent;anchors.margins:5;spacing:6
                     Column {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:2
